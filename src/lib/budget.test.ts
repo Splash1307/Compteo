@@ -3,7 +3,7 @@ import {
   addAccount, backupDue, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
   occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
 } from './budget'
-import { isDay, shortDay } from './dates'
+import { isDay, isWorkday, shortDay } from './dates'
 import { euros, parseAmount, toInput } from './money'
 
 const rec = (p: Partial<Recurring>): Recurring => ({
@@ -18,6 +18,15 @@ describe('échéances', () => {
   })
   it('dernier jour du mois, même en partant du milieu', () => {
     expect(occurrences(rec({ start: '2026-02-10', rule: { unit: 'month', every: 1, lastDay: true } }), '2026-01-01', '2026-04-29')).toEqual(['2026-02-28', '2026-03-31'])
+  })
+  it('dernier jour ouvré, hors week-ends et jours fériés', () => {
+    const r = rec({ start: '2026-12-25', rule: { unit: 'month', every: 1, lastDay: true, workday: true } })
+    expect(occurrences(r, '2026-12-01', '2027-05-31')).toEqual(['2026-12-31', '2027-01-29', '2027-02-26', '2027-03-31', '2027-04-30', '2027-05-31'])
+    // 2024 : lundi de Pâques le 1er avril. 2025 : Ascension le 29 mai. 2004 : lundi de Pentecôte le 31 mai.
+    expect(['2024-04-01', '2025-05-29', '2004-05-31', '2027-03-29', '2026-12-25', '2026-12-24'].map(isWorkday)).toEqual([false, false, false, false, false, true])
+    expect(occurrences({ ...r, start: '2004-05-01' }, '2004-05-01', '2004-05-31')).toEqual(['2004-05-28'])
+    // Le mois en cours est sauté si on commence après son dernier jour ouvré.
+    expect(nextOccurrence({ ...r, start: '2027-01-30' }, '2027-01-30')).toBe('2027-02-26')
   })
   it('toutes les 4 semaines, calé sur la première date, y compris au changement d’heure', () => {
     const r = rec({ start: '2026-03-02', rule: { unit: 'week', every: 4 } })

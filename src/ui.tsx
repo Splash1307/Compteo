@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { findBrand, isBrandId, type Brand } from './lib/icons'
+import { findBrand, isBrandId, isImage, type Brand } from './lib/icons'
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 
 export const colorVar = (i: number) => `var(--c${i % 8})`
@@ -161,11 +161,18 @@ export function BrandLogo({ brand }: { brand: Brand }) {
   )
 }
 
+export const ImageLogo = ({ src }: { src: string }) => (
+  <span className="relative block size-full overflow-hidden rounded-2xl">
+    <img src={src} alt="" className="size-full object-cover" />
+    <span className="absolute inset-0 rounded-2xl inset-ring inset-ring-[rgb(128_140_134/0.35)]" />
+  </span>
+)
+
 export function Icon({ children }: { children: string }) {
   const brand = findBrand(children)
   return (
     <span aria-hidden className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-soft text-xl">
-      {brand ? <BrandLogo brand={brand} /> : isBrandId(children) ? '🧾' : children}
+      {brand ? <BrandLogo brand={brand} /> : isImage(children) ? <ImageLogo src={children} /> : isBrandId(children) ? '🧾' : children}
     </span>
   )
 }

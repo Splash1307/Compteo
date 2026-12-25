@@ -1,4 +1,4 @@
-import { addDays, capitalize, dayInMonth, diffDays, endOfMonth, isDay as isValidDay, monthIndex, monthName, type Day } from './dates'
+import { addDays, capitalize, dayInMonth, diffDays, endOfMonth, isDay as isValidDay, lastWorkday, monthIndex, monthName, type Day } from './dates'
 import { upgradeIcon } from './icons'
 
 export type Account = { id: string; name: string; color: number; closed?: boolean }
@@ -6,7 +6,7 @@ export type Account = { id: string; name: string; color: number; closed?: boolea
 /** Un « point » : les soldes relevés un jour donné, après les opérations de ce jour. Un seul par mois. */
 export type CheckIn = { date: Day; balances: Record<string, number> }
 
-export type Rule = { unit: 'day' | 'week' | 'month'; every: number; lastDay?: boolean }
+export type Rule = { unit: 'day' | 'week' | 'month'; every: number; lastDay?: boolean; /** Avec lastDay : le dernier jour ouvré. */ workday?: boolean }
 
 export type Recurring = {
   id: string
@@ -63,7 +63,8 @@ export function occurrences(r: Pick<Recurring, 'rule' | 'start' | 'from' | 'to'>
     const day = r.rule.lastDay ? 31 : Number(r.start.slice(8))
     let k = Math.max(0, Math.floor((monthIndex(lo) - first) / every))
     for (; ; k++) {
-      const d = dayInMonth(first + k * every, day)
+      const month = first + k * every
+      const d = r.rule.lastDay && r.rule.workday ? lastWorkday(month) : dayInMonth(month, day)
       if (d > hi) return out
       if (d >= lo) out.push(d)
     }
@@ -87,11 +88,11 @@ export function yearly(r: Pick<Recurring, 'amount' | 'rule'>): number {
 }
 export const monthly = (r: Pick<Recurring, 'amount' | 'rule'>) => yearly(r) / 12
 
-export function describeRule({ unit, every, lastDay }: Rule, start: Day): string {
+export function describeRule({ unit, every, lastDay, workday }: Rule, start: Day): string {
   const day = Number(start.slice(8))
   if (unit === 'month') {
-    const when = lastDay ? 'le dernier jour' : `le ${day === 1 ? '1er' : day}`
-    if (every === 1) return lastDay ? 'Le dernier jour du mois' : `Chaque mois, ${when}`
+    const when = lastDay ? (workday ? 'le dernier jour ouvré' : 'le dernier jour') : `le ${day === 1 ? '1er' : day}`
+    if (every === 1) return lastDay ? `${capitalize(when)} du mois` : `Chaque mois, ${when}`
     if (every === 12) {
       const month = monthName(monthIndex(start))
       return lastDay ? `Chaque année, fin ${month}` : `Chaque année, ${when} ${month}`
@@ -307,7 +308,7 @@ export function parseBackup(raw: unknown): State {
         name: str(r.name),
         icon: str(r.icon),
         amount: int(r.amount),
-        rule: { unit, every, lastDay: rule.lastDay === true || undefined },
+        rule: { unit, every, lastDay: rule.lastDay === true || undefined, workday: rule.workday === true || undefined },
         start: day(r.start),
         from: optDay(r.from),
         to: optDay(r.to),

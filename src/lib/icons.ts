@@ -61,7 +61,7 @@ import {
   type SimpleIcon,
 } from 'simple-icons'
 
-/** Une icône enregistrée est soit un emoji, soit un logo noté « brand:<nom> ». */
+/** Une icône enregistrée est soit un emoji, soit un logo noté « brand:<nom> », soit une image importée. */
 export type Brand = { id: string; label: string; match: RegExp; path: string; bg: string; fg: string }
 
 function luminance(hex: string) {
@@ -140,6 +140,8 @@ export const brands: Brand[] = [
 ]
 const byId = new Map(brands.map((b) => [b.id, b]))
 export const findBrand = (icon: string) => byId.get(icon)
+/** Une image importée par la personne, réduite et stockée avec ses données. */
+export const isImage = (icon: string) => /^data:image\/(png|jpeg|webp);base64,/.test(icon)
 export const isBrandId = (icon: string) => icon.startsWith('brand:')
 
 const guesses: [RegExp, string][] = [

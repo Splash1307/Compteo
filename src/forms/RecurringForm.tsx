@@ -9,11 +9,12 @@ import { IconPicker } from './icons'
 
 const presets: { id: string; label: string; rule: Rule }[] = [
   { id: 'month', label: 'Chaque mois', rule: { unit: 'month', every: 1 } },
-  { id: 'end', label: 'Fin du mois', rule: { unit: 'month', every: 1, lastDay: true } },
+  { id: 'end', label: 'Dernier jour du mois', rule: { unit: 'month', every: 1, lastDay: true } },
+  { id: 'workEnd', label: 'Dernier jour ouvré', rule: { unit: 'month', every: 1, lastDay: true, workday: true } },
   { id: '4w', label: 'Toutes les 4 semaines', rule: { unit: 'week', every: 4 } },
   { id: 'year', label: 'Chaque année', rule: { unit: 'month', every: 12 } },
 ]
-const sameRule = (a: Rule, b: Rule) => a.unit === b.unit && a.every === b.every && !a.lastDay === !b.lastDay
+const sameRule = (a: Rule, b: Rule) => a.unit === b.unit && a.every === b.every && !a.lastDay === !b.lastDay && !a.workday === !b.workday
 
 export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: () => void }) {
   const { today, update } = useStore()
@@ -34,7 +35,8 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
   const n = Number(every)
   const everyOk = preset !== 'custom' || (Number.isInteger(n) && n >= 1 && n <= 365)
   const found = presets.find((p) => p.id === preset)
-  const rule: Rule = found?.rule ?? { unit, every: n, lastDay: unit === 'month' && item?.rule.lastDay && item.rule.unit === 'month' ? true : undefined }
+  const keepEnd = unit === 'month' && item?.rule.unit === 'month' ? item.rule : undefined
+  const rule: Rule = found?.rule ?? { unit, every: n, lastDay: keepEnd?.lastDay, workday: keepEnd?.workday }
   const valid = name.trim() && amountOk && everyOk && start
 
   const draft: Recurring | null = valid
@@ -97,7 +99,7 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
         )}
         <Field
           label={rule.lastDay ? 'À partir du' : 'Première échéance'}
-          hint={rule.lastDay ? 'Compté le dernier jour de chaque mois.' : 'La prochaine suffit. Les suivantes sont calculées à partir de cette date.'}
+          hint={rule.workday ? 'Compté le dernier jour du lundi au vendredi, hors jours fériés.' : rule.lastDay ? 'Compté le tout dernier jour, même un week-end.' : 'La prochaine suffit. Les suivantes sont calculées à partir de cette date.'}
           error={tried && !start && 'Choisis une date.'}
         >
           <input type="date" className="field" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -106,7 +108,7 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
 
         {draft && (
           <p className="rounded-2xl bg-soft p-4 text-[0.9375rem]">
-            {next && <>Prochaine échéance : <strong className="font-semibold">{relativeDay(next, today)}</strong>.<br /></>}
+            {next && <>Prochaine échéance : <strong className="font-semibold">{relativeDay(next, today)}</strong><br /></>}
             Environ <strong className="num font-semibold">{euros(Math.round(Math.abs(monthly(draft))))}</strong> par mois, soit{' '}
             <strong className="num font-semibold">{eurosRound(Math.abs(yearly(draft)))}</strong> par an.
           </p>
