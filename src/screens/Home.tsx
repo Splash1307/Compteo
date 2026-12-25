@@ -1,14 +1,14 @@
 import { ArrowRight, Download, Settings2 } from 'lucide-react'
-import type { OpenSheet, Tab } from '../App'
+import type { OpenSheet } from '../App'
 import { BalanceChart } from '../Chart'
 import { useExport } from '../backup'
-import { backupDue, checkInDue, dailySpending, entries, forecast, monthlyBudget, periodChange, periods, total } from '../lib/budget'
-import { addDays, monthIndex, monthName, relativeDay, shortDay } from '../lib/dates'
+import { backupDue, checkInDue, dailySpending, forecast, monthlyBudget, periodChange, periods, total } from '../lib/budget'
+import { monthIndex, monthName, shortDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
-import { amountClass, Card, Icon, Row, Title } from '../ui'
+import { Card, Title } from '../ui'
 
-export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
+export function Home({ open }: { open: OpenSheet }) {
   const { state, today } = useStore()
   const last = state.checkIns.at(-1)
   const due = checkInDue(state, today)
@@ -18,7 +18,6 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
   const budget = monthlyBudget(state)
   const daily = dailySpending(state)
   const doExport = useExport()
-  const soon = entries(state, today, addDays(today, 30)).slice(0, 5)
 
   return (
     <>
@@ -101,25 +100,6 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
           </p>
         </Card>
       )}
-
-      <Card>
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="font-semibold">À venir</h2>
-          <button type="button" onClick={() => go('recurring')} className="-my-2 min-h-11 font-medium text-brand">Tout voir</button>
-        </div>
-        {soon.length > 0 ? (
-          <ul className="divide-y divide-line">
-            {soon.map((e) => (
-              <Row key={e.key} icon={<Icon>{e.icon}</Icon>} title={e.name} detail={relativeDay(e.date, today)} value={<span className={amountClass(e.amount)}>{signed(e.amount)}</span>} />
-            ))}
-          </ul>
-        ) : (
-          <>
-            <p className="mb-4 text-muted">Ajoute ton salaire et tes abonnements pour voir ce qui arrive dans les 30 prochains jours.</p>
-            <button type="button" onClick={() => open({ kind: 'recurring' })} className="press min-h-12 w-full rounded-2xl bg-soft font-semibold">Ajouter un récurrent</button>
-          </>
-        )}
-      </Card>
 
       {state.checkIns.length > 1 && (
         <Card>

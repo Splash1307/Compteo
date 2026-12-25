@@ -31,7 +31,7 @@ const tabs = [
   { id: 'recurring', label: 'Récurrents', icon: CalendarClock },
   { id: 'history', label: 'Historique', icon: ReceiptText },
 ] as const
-export type Tab = (typeof tabs)[number]['id']
+type Tab = (typeof tabs)[number]['id']
 
 export function App() {
   const { state } = useStore()
@@ -70,7 +70,7 @@ export function App() {
         key={tab}
         className="screen mx-auto max-w-lg space-y-4 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)]"
       >
-        {tab === 'home' && <Home open={setSheet} go={go} />}
+        {tab === 'home' && <Home open={setSheet} />}
         {tab === 'accounts' && <Accounts open={setSheet} />}
         {tab === 'recurring' && <RecurringScreen open={setSheet} />}
         {tab === 'history' && <History open={setSheet} />}
