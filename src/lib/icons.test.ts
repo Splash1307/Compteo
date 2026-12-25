@@ -1,16 +1,20 @@
 import { expect, it } from 'vitest'
 import { emptyState, parseBackup } from './budget'
-import { brands, guessIcon } from './icons'
+import { brands, guessIcon, lastEmoji } from './icons'
 
 it('reconnaît les marques sans se tromper', () => {
   const cases: [string, string][] = [
     ['Spotify', 'brand:spotify'], ['abonnement spotify famille', 'brand:spotify'], ['Apple Music', 'brand:applemusic'], ['Apple', 'brand:apple'],
     ['iCloud+', 'brand:icloud'], ['Google One', 'brand:google'], ['YouTube Premium', 'brand:youtube'], ['PS Plus', 'brand:playstation'],
     ['Uber Eats', 'brand:ubereats'], ['Forfait Orange', 'brand:orange'], ['Claude Pro', 'brand:claude'],
-    ['Cadeau Claude', '🎁'], ['Salle de sport', '🏋️'], ['Basic-Fit', '🏋️'], ['Disney+', '🎬'], ['Pineapple', '☁️'], ['Truc', '🧾'],
+    ['Cadeau Claude', '🎁'], ['Salle de sport', '🏋️'], ['Basic-Fit', '🏋️'], ['Disney+', '🎬'], ['Pineapple', '☁️'], ['Vacances au ski', '⛷️'], ['Snowboard', '⛷️'], ['Whisky', '🧾'], ['Vacances', '✈️'], ['Truc', '🧾'],
   ]
   expect(cases.map(([n]) => [n, guessIcon(n, false)])).toEqual(cases)
   expect(new Set(brands.map((b) => b.id)).size).toBe(brands.length)
+})
+
+it('extrait un emoji saisi au clavier', () => {
+  expect(['⛷️', 'a🏂', '👨‍👩‍👧', '🇫🇷', '🎿🏂', '👍🏽', 'abc', '12', ''].map(lastEmoji)).toEqual(['⛷️', '🏂', '👨‍👩‍👧', '🇫🇷', '🏂', '👍🏽', null, null, null])
 })
 
 it('met à jour une seule fois les emojis automatiques, pas ceux choisis à la main', () => {

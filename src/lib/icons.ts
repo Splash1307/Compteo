@@ -142,11 +142,27 @@ const byId = new Map(brands.map((b) => [b.id, b]))
 export const findBrand = (icon: string) => byId.get(icon)
 /** Une image importée par la personne, réduite et stockée avec ses données. */
 export const isImage = (icon: string) => /^data:image\/(png|jpeg|webp);base64,/.test(icon)
+/** Le dernier emoji d'un texte, ou null. Gère les emojis composés (drapeaux, teintes, familles). */
+export function lastEmoji(text: string): string | null {
+  const parts = [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(text)].map((s) => s.segment)
+  return parts.filter((p) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(p)).at(-1) ?? null
+}
 export const isBrandId = (icon: string) => icon.startsWith('brand:')
 
 const guesses: [RegExp, string][] = [
   [/salaire|paie|paye|prime/i, '💼'],
   [/papi|papy|mamie|mamy|cadeau|anniv|no[eë]l|ch[eè]que/i, '🎁'],
+  [/\bski\b|\bskis\b|snow/i, '⛷️'],
+  [/camping/i, '🏕️'],
+  [/mariage/i, '💍'],
+  [/b[eé]b[eé]/i, '👶'],
+  [/permis|[eé]tudes/i, '🎓'],
+  [/travaux/i, '🔧'],
+  [/impr[eé]vu/i, '🆘'],
+  [/\bmoto\b/i, '🏍️'],
+  [/v[eé]lo\b/i, '🚲'],
+  [/concert|festival/i, '🎤'],
+  [/ordi\b|ordinateur|macbook/i, '💻'],
   [/spotify|deezer|music|musique/i, '🎧'],
   [/apple|icloud|google|cloud/i, '☁️'],
   [/netflix|disney|prime vid|canal|cin[eé]|stream/i, '🎬'],

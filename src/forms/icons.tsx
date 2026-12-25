@@ -1,13 +1,16 @@
 import { ImagePlus } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { brands, isImage } from '../lib/icons'
+import { brands, isBrandId, isImage, lastEmoji } from '../lib/icons'
 import { useStore } from '../store'
 import { BrandLogo, Button, ImageLogo } from '../ui'
 
 const names: Record<string, string> = {
   '🧾': 'Facture', '💰': 'Argent', '💼': 'Travail', '🎁': 'Cadeau', '🎧': 'Musique', '☁️': 'Cloud', '🎬': 'Vidéo', '🏋️': 'Sport',
-  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage', '🏖️': 'Vacances', '🐷': 'Épargne',
+  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage', '🏖️': 'Vacances', '⛷️': 'Ski', '🐷': 'Épargne',
   '🛡️': 'Assurance', '🎮': 'Jeux', '🍽️': 'Repas', '🛍️': 'Achats', '🏥': 'Santé', '🐾': 'Animaux', '📚': 'Études', '🏦': 'Banque', '❤️': 'Don',
+  '🎿': 'Skis', '🏂': 'Snowboard', '🏔️': 'Montagne', '❄️': 'Neige', '🏕️': 'Camping', '🗺️': 'Road trip', '🎡': "Parc d'attractions",
+  '🎉': 'Fête', '🎤': 'Concert', '⚽': 'Foot', '💻': 'Ordinateur', '🏍️': 'Moto', '🚲': 'Vélo', '👟': 'Baskets', '⌚': 'Montre', '🛋️': 'Meubles',
+  '💍': 'Mariage', '👶': 'Bébé', '🎓': 'Permis ou diplôme', '🔧': 'Travaux', '🆘': 'Imprévus',
 }
 
 const emojis = Object.entries(names).map(([id, label]) => ({ id, label, view: id as ReactNode }))
@@ -108,15 +111,45 @@ export function IconPicker({ value, onChange }: { value: string; onChange: (v: s
   const { state } = useStore()
   const input = useRef<HTMLInputElement>(null)
   const [failed, setFailed] = useState(false)
+  const [notEmoji, setNotEmoji] = useState(false)
+  const used = [...new Set([value, ...state.recurring.map((r) => r.icon), ...state.oneOffs.map((o) => o.icon), ...state.pots.map((p) => p.icon)])]
   // Les images déjà importées restent proposées pour les autres opérations.
-  const mine = [...new Set([value, ...state.recurring.map((r) => r.icon), ...state.oneOffs.map((o) => o.icon), ...state.pots.map((p) => p.icon)])]
+  const mine = used
     .filter(isImage)
     .sort()
     .map((id, i) => ({ id, label: `Mon image ${i + 1}`, view: <ImageLogo src={id} /> }))
 
+  const others = used
+    .filter((i) => !isImage(i) && !isBrandId(i) && !(i in names))
+    .sort()
+    .map((id) => ({ id, label: `Emoji ${id}`, view: id as ReactNode }))
+
   return (
     <>
-      <Strip title="Icône" items={emojis} value={value} onChange={onChange} />
+      <Strip title="Icône" items={[...others, ...emojis]} value={value} onChange={onChange} />
+      <div>
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block font-medium">Autre emoji</span>
+            <span className="block text-sm text-muted">Choisis-le avec le clavier emoji.</span>
+          </span>
+          <input
+            className="field w-20 shrink-0 text-center text-xl"
+            value=""
+            placeholder="🙂"
+            autoComplete="off"
+            onChange={(e) => {
+              const emoji = lastEmoji(e.target.value)
+              setNotEmoji(!emoji)
+              if (emoji) {
+                onChange(emoji)
+                e.target.blur()
+              }
+            }}
+          />
+        </label>
+        {notEmoji && <p role="alert" className="mt-1.5 text-sm text-danger">Ce n'est pas un emoji. Appuie sur la touche 🌐 ou 😀 de ton clavier.</p>}
+      </div>
       <Strip title="Ou un logo" items={[...mine, ...logos]} value={value} onChange={onChange} />
       <div>
         <Button kind="soft" onClick={() => input.current?.click()}>
