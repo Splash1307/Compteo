@@ -6,7 +6,7 @@ import { BrandLogo, Button, ImageLogo } from '../ui'
 
 const names: Record<string, string> = {
   '🧾': 'Facture', '💰': 'Argent', '💼': 'Travail', '🎁': 'Cadeau', '🎧': 'Musique', '☁️': 'Cloud', '🎬': 'Vidéo', '🏋️': 'Sport',
-  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage',
+  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage', '🏖️': 'Vacances', '🐷': 'Épargne',
   '🛡️': 'Assurance', '🎮': 'Jeux', '🍽️': 'Repas', '🛍️': 'Achats', '🏥': 'Santé', '🐾': 'Animaux', '📚': 'Études', '🏦': 'Banque', '❤️': 'Don',
 }
 
@@ -109,7 +109,7 @@ export function IconPicker({ value, onChange }: { value: string; onChange: (v: s
   const input = useRef<HTMLInputElement>(null)
   const [failed, setFailed] = useState(false)
   // Les images déjà importées restent proposées pour les autres opérations.
-  const mine = [...new Set([value, ...state.recurring.map((r) => r.icon), ...state.oneOffs.map((o) => o.icon)])]
+  const mine = [...new Set([value, ...state.recurring.map((r) => r.icon), ...state.oneOffs.map((o) => o.icon), ...state.pots.map((p) => p.icon)])]
     .filter(isImage)
     .sort()
     .map((id, i) => ({ id, label: `Mon image ${i + 1}`, view: <ImageLogo src={id} /> }))

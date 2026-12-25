@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAccount, backupDue, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
+  addAccount, backupDue, deletePot, freeMoney, movePot, potMonthly, savingDue, setSaving, type Pot, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
   occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
 } from './budget'
 import { isDay, isWorkday, shortDay } from './dates'
@@ -122,6 +122,47 @@ describe('budget, année et sauvegarde', () => {
     const s = state({ checkIns: [{ date: '2026-01-01', balances: { a: 1 } }] })
     expect([backupDue(state({}), '2026-05-01'), backupDue(s, '2026-01-31'), backupDue(s, '2026-02-01')]).toEqual([false, false, true])
     expect(backupDue({ ...s, lastExport: '2026-02-01' }, '2026-02-20')).toBe(false)
+  })
+})
+
+describe('cagnottes', () => {
+  const pot = (p: Partial<Pot> = {}): Pot => ({ id: 'v', name: 'Vacances', icon: '✈️', moves: [{ id: 'm', date: '2026-01-02', amount: 30000 }], ...p })
+  const s = state({
+    checkIns: [{ date: '2026-01-01', balances: { a: 300000 } }],
+    pots: [pot({ goal: 150000, due: '2026-07-01' })],
+    recurring: [
+      rec({ id: 's', amount: 185000, start: '2025-10-31', rule: { unit: 'month', every: 1, lastDay: true } }),
+      rec({ id: 'x', amount: 2000, start: '2025-10-05' }),
+    ],
+  })
+  it('réserve sans toucher au total et calcule le versement utile', () => {
+    expect(freeMoney(s)).toBe(270000)
+    expect(potMonthly(s.pots[0]!, '2026-01-10')).toBe(20000)
+    expect(potMonthly(pot({ goal: 150000, due: '2026-01-31' }), '2026-01-10')).toBe(120000)
+    expect([potMonthly(pot({ goal: 30000, due: '2026-07-01' }), '2026-01-10'), potMonthly(pot({ goal: 90000 }), '2026-01-10')]).toEqual([null, null])
+  })
+  it('propose l’épargne à chaque paie, une seule fois, jamais pour le passé', () => {
+    const t = setSaving(s, 30000, 'v', '2026-01-10')
+    expect(savingDue(t, '2026-01-30')).toBeNull()
+    expect(savingDue(t, '2026-01-31')).toMatchObject({ amount: 30000, date: '2026-01-31' })
+    expect(savingDue(t, '2026-02-06')).toMatchObject({ date: '2026-01-31' })
+    const paid = { ...movePot(t, 'v', { id: 'n', date: '2026-02-06', amount: 30000 }), savingDone: '2026-01-31' }
+    expect(savingDue(paid, '2026-02-27')).toBeNull()
+    expect(savingDue(paid, '2026-02-28')).toMatchObject({ date: '2026-02-28' })
+    expect(savingDue(setSaving(s, 30000, undefined, '2026-01-10'), '2026-01-31')).toBeNull()
+  })
+  it('ne dépasse pas l’objectif et oublie une cagnotte supprimée', () => {
+    const t = setSaving({ ...s, pots: [pot({ goal: 45000 })] }, 30000, 'v', '2026-01-10')
+    expect(savingDue(t, '2026-01-31')!.amount).toBe(15000)
+    expect(savingDue({ ...t, pots: [pot({ goal: 30000 })] }, '2026-01-31')).toBeNull()
+    expect(deletePot(t, 'v')).toMatchObject({ pots: [], savingPot: undefined })
+  })
+  it('se sauvegarde, et accepte les anciennes sauvegardes', () => {
+    const t = setSaving(s, 30000, 'v', '2026-01-10')
+    expect(parseBackup(JSON.parse(JSON.stringify(t)))).toEqual(t)
+    const { pots: _, ...old } = s
+    expect(parseBackup(old).pots).toEqual([])
+    expect(parseBackup({ ...t, savingPot: 'inconnue' }).savingPot).toBeUndefined()
   })
 })
 

@@ -2,14 +2,14 @@ import { ArrowRight, Download, Settings2 } from 'lucide-react'
 import type { OpenSheet, Tab } from '../App'
 import { BalanceChart } from '../Chart'
 import { useExport } from '../backup'
-import { backupDue, checkInDue, dailySpending, entries, forecast, monthlyBudget, periodChange, periods, total } from '../lib/budget'
+import { backupDue, checkInDue, dailySpending, entries, forecast, monthlyBudget, movePot, periodChange, periods, savingDue, total } from '../lib/budget'
 import { addDays, monthIndex, monthName, relativeDay, shortDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
-import { amountClass, Card, Icon, Row, Title } from '../ui'
+import { amountClass, Button, Card, Icon, Row, Title } from '../ui'
 
 export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
-  const { state, today } = useStore()
+  const { state, today, update } = useStore()
   const last = state.checkIns.at(-1)
   const due = checkInDue(state, today)
   const period = periods(state).at(-1)
@@ -17,6 +17,7 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
   const f = forecast(state, today)
   const budget = monthlyBudget(state)
   const daily = dailySpending(state)
+  const saving = savingDue(state, today)
   const doExport = useExport()
   const soon = entries(state, today, addDays(today, 30)).slice(0, 5)
 
@@ -52,6 +53,29 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
           </button>
         )}
       </section>
+
+      {saving && (
+        <Card>
+          <div className="flex items-center gap-3">
+            <Icon>{saving.pot.icon}</Icon>
+            <p className="min-w-0 flex-1">
+              <span className="block font-semibold">Mets {euros(saving.amount)} dans {saving.pot.name}</span>
+              <span className="block text-[0.9375rem] text-muted">Ta paie du {shortDay(saving.date)} est tombée.</span>
+            </p>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Button kind="soft" className="px-2" onClick={() => update((s) => ({ ...s, savingDone: saving.date }))}>Passer</Button>
+            <Button
+              className="px-2"
+              onClick={() =>
+                update((s) => ({ ...movePot(s, saving.pot.id, { id: crypto.randomUUID(), date: today, amount: saving.amount }), savingDone: saving.date }))
+              }
+            >
+              Verser
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {backupDue(state, today) && (
         <Card className="flex items-center gap-4">

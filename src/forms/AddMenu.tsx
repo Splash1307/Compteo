@@ -6,6 +6,7 @@ const items: { icon: string; title: string; detail: string; to: SheetState }[] =
   { icon: '🛍️', title: 'Grosse dépense', detail: 'Un achat ponctuel à noter', to: { kind: 'oneOff', income: false } },
   { icon: '🔁', title: 'Récurrent', detail: 'Abonnement, loyer, salaire', to: { kind: 'recurring' } },
   { icon: '🐷', title: 'Épargner', detail: 'Le montant à mettre de côté chaque mois', to: { kind: 'budget' } },
+  { icon: '🏖️', title: 'Cagnotte', detail: 'Vacances, voiture, cadeaux…', to: { kind: 'potForm' } },
   { icon: '🏦', title: 'Compte ou livret', detail: 'Ajouté à ton portefeuille', to: { kind: 'account' } },
 ]
 

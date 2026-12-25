@@ -1,10 +1,10 @@
 import { Plus } from 'lucide-react'
 import type { OpenSheet } from '../App'
-import { checkInDue, total } from '../lib/budget'
+import { checkInDue, freeMoney, potBalance, total } from '../lib/budget'
 import { longDay, monthIndex, monthName } from '../lib/dates'
-import { euros, signed } from '../lib/money'
+import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
-import { Button, Card, colorVar, Row, Title } from '../ui'
+import { Button, Card, colorVar, Icon, Progress, Row, Title } from '../ui'
 
 export function Accounts({ open }: { open: OpenSheet }) {
   const { state, today } = useStore()
@@ -13,6 +13,7 @@ export function Accounts({ open }: { open: OpenSheet }) {
   const active = state.accounts.filter((a) => !a.closed)
   const closed = state.accounts.filter((a) => a.closed)
   const parts = state.accounts.map((a) => ({ a, v: last?.balances[a.id] ?? 0 })).filter((p) => p.v > 0)
+  const free = freeMoney(state)
   const due = checkInDue(state, today)
 
   return (
@@ -60,6 +61,32 @@ export function Accounts({ open }: { open: OpenSheet }) {
       <Button kind={due ? 'primary' : 'soft'} className={due ? '' : 'bg-card'} onClick={() => open({ kind: 'checkIn', date: due ? undefined : last?.date })}>
         {due ? `Faire le point de ${monthName(monthIndex(today))}` : `Corriger le point de ${monthName(monthIndex(today))}`}
       </Button>
+      {state.pots.length > 0 && (
+        <Card>
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="font-semibold">Cagnottes</h2>
+            <button type="button" aria-label="Ajouter une cagnotte" onClick={() => open({ kind: 'potForm' })} className="-my-2 min-h-11 font-medium text-brand">Ajouter</button>
+          </div>
+          <ul className="divide-y divide-line">
+            {state.pots.map((p) => (
+              <Row
+                key={p.id}
+                onClick={() => open({ kind: 'pot', id: p.id })}
+                icon={<Icon>{p.icon}</Icon>}
+                title={p.name}
+                detail={p.goal && <Progress value={potBalance(p)} max={p.goal} />}
+                value={euros(potBalance(p))}
+                sub={p.goal && `sur ${eurosRound(p.goal)}`}
+              />
+            ))}
+          </ul>
+          <p className="mt-2 flex justify-between gap-3 border-t border-line pt-3 font-semibold">
+            <span>{free >= 0 ? 'Libre, sans projet' : 'En trop dans tes cagnottes'}</span>
+            <span className="num">{euros(Math.abs(free))}</span>
+          </p>
+          {free < 0 && <p className="mt-1 text-[0.9375rem] text-danger">Tes cagnottes dépassent ce que tu as sur tes comptes. Retire de l'argent de l'une d'elles.</p>}
+        </Card>
+      )}
       {closed.length > 0 && (
         <Card>
           <h2 className="mb-1 font-semibold">Clôturés</h2>

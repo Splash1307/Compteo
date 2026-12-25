@@ -26,6 +26,10 @@ export type Recurring = {
 
 export type OneOff = { id: string; name: string; icon: string; amount: number; date: Day }
 
+/** Une cagnotte réserve une part du total pour un projet. Elle ne change jamais le total. */
+export type Pot = { id: string; name: string; icon: string; goal?: number; due?: Day; moves: PotMove[] }
+export type PotMove = { id: string; date: Day; amount: number }
+
 export type Theme = 'auto' | 'light' | 'dark'
 
 export type State = {
@@ -34,16 +38,21 @@ export type State = {
   checkIns: CheckIn[]
   recurring: Recurring[]
   oneOffs: OneOff[]
+  pots: Pot[]
   theme: Theme
   /** Montant à mettre de côté chaque mois, en centimes. Absent tant qu'il n'est pas choisi. */
   savingGoal?: number
+  /** Cagnotte qui reçoit l'épargne du mois, si la personne en a choisi une. */
+  savingPot?: string
+  /** Date de la dernière paie dont l'épargne a été versée ou passée. */
+  savingDone?: Day
   /** Jour du dernier export d'une sauvegarde. */
   lastExport?: Day
   /** Vrai une fois les anciens emojis automatiques remplacés par des logos. */
   logos?: true
 }
 
-export const emptyState: State = { version: 1, accounts: [], checkIns: [], recurring: [], oneOffs: [], theme: 'auto', logos: true }
+export const emptyState: State = { version: 1, accounts: [], checkIns: [], recurring: [], oneOffs: [], pots: [], theme: 'auto', logos: true }
 
 export type Entry = { key: string; sourceId: string; name: string; icon: string; amount: number; date: Day; kind: 'recurring' | 'oneOff' }
 
@@ -125,6 +134,47 @@ export function monthlyBudget(s: State) {
   const fixed = 0 - live.filter((v) => v < 0).reduce((a, b) => a + b, 0)
   const spendable = income - fixed - (s.savingGoal ?? 0)
   return { income, fixed, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
+}
+
+export const potBalance = (p: Pot) => p.moves.reduce((a, m) => a + m.amount, 0)
+
+/** Ce qui n'est réservé par aucune cagnotte, d'après le dernier point. */
+export function freeMoney(s: State): number {
+  const last = s.checkIns.at(-1)
+  return (last ? total(last) : 0) - s.pots.reduce((a, p) => a + potBalance(p), 0)
+}
+
+/** Versement mensuel, arrondi à l'euro supérieur, pour atteindre l'objectif à temps, ou null s'il n'y a rien à calculer. */
+export function potMonthly(p: Pot, ref: Day): number | null {
+  if (!p.goal || !p.due || p.due < ref) return null
+  const left = p.goal - potBalance(p)
+  return left > 0 ? Math.ceil(left / Math.max(1, monthIndex(p.due) - monthIndex(ref)) / 100) * 100 : null
+}
+
+export function movePot(s: State, id: string, move: PotMove): State {
+  return { ...s, pots: s.pots.map((p) => (p.id === id ? { ...p, moves: [...p.moves, move] } : p)) }
+}
+
+export function deletePot(s: State, id: string): State {
+  return { ...s, pots: s.pots.filter((p) => p.id !== id), savingPot: s.savingPot === id ? undefined : s.savingPot }
+}
+
+/** Choisit l'épargne du mois ; les paies déjà passées ne sont pas réclamées après coup. */
+export function setSaving(s: State, amount: number, pot: string | undefined, ref: Day): State {
+  return { ...s, savingGoal: amount, savingPot: pot, savingDone: pot && !s.savingPot ? addDays(ref, -1) : s.savingDone }
+}
+
+/** L'épargne à ranger quand la dernière paie est tombée, ou null. */
+export function savingDue(s: State, ref: Day): { pot: Pot; amount: number; date: Day } | null {
+  const pot = s.pots.find((p) => p.id === s.savingPot)
+  if (!pot || !s.savingGoal) return null
+  const incomes = entries(s, addDays(ref, -31), ref).filter((e) => e.kind === 'recurring' && e.amount > 0)
+  // La paie est la plus grosse rentrée ; la marge laisse passer une augmentation.
+  const pay = Math.max(0, ...incomes.map((e) => e.amount)) / 2
+  const date = incomes.filter((e) => e.amount >= pay).at(-1)?.date
+  if (!date || (s.savingDone && date <= s.savingDone)) return null
+  const amount = pot.goal ? Math.min(s.savingGoal, pot.goal - potBalance(pot)) : s.savingGoal
+  return amount > 0 ? { pot, amount, date } : null
 }
 
 const BACKUP_DAYS = 31
@@ -289,6 +339,15 @@ export function parseBackup(raw: unknown): State {
   const ids = new Set(accounts.map((a) => a.id))
   const base: State = { ...emptyState, accounts }
   const withLogo = o.logos === true ? <T,>(x: T) => x : upgradeIcon
+  // Absent des sauvegardes d'avant les cagnottes.
+  const pots = (o.pots === undefined ? [] : arr(o.pots)).map((v): Pot => {
+    const p = obj(v)
+    const moves = arr(p.moves).map((m): PotMove => {
+      const x = obj(m)
+      return { id: str(x.id), date: day(x.date), amount: int(x.amount) }
+    })
+    return { id: str(p.id), name: str(p.name), icon: str(p.icon), goal: p.goal === undefined ? undefined : int(p.goal), due: optDay(p.due), moves }
+  })
   return {
     ...arr(o.checkIns)
       .map((v): CheckIn => {
@@ -322,5 +381,8 @@ export function parseBackup(raw: unknown): State {
     theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'auto',
     savingGoal: o.savingGoal === undefined ? undefined : Math.max(0, int(o.savingGoal)),
     lastExport: optDay(o.lastExport),
+    pots,
+    savingPot: pots.find((p) => p.id === o.savingPot)?.id,
+    savingDone: optDay(o.savingDone),
   }
 }

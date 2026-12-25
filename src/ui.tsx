@@ -196,6 +196,15 @@ export function Row({ icon, title, detail, value, sub, onClick, label }: { icon:
   return <li>{onClick ? <button type="button" aria-label={label} onClick={onClick} className={`press ${cls}`}>{body}</button> : <div className={cls}>{body}</div>}</li>
 }
 
+export function Progress({ value, max }: { value: number; max: number }) {
+  const pct = Math.min(100, Math.max(0, (value / max) * 100))
+  return (
+    <span className="mt-1.5 mb-1 block h-2 overflow-hidden rounded-full bg-soft" role="img" aria-label={`${Math.floor(pct)} % de l'objectif`}>
+      <span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
 export function Empty({ emoji, title, children, action }: { emoji: string; title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <Card className="py-8 text-center">
