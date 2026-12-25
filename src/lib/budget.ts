@@ -34,6 +34,10 @@ export type State = {
   recurring: Recurring[]
   oneOffs: OneOff[]
   theme: Theme
+  /** Montant à mettre de côté chaque mois, en centimes. Absent tant qu'il n'est pas choisi. */
+  savingGoal?: number
+  /** Jour du dernier export d'une sauvegarde. */
+  lastExport?: Day
 }
 
 export const emptyState: State = { version: 1, accounts: [], checkIns: [], recurring: [], oneOffs: [], theme: 'auto' }
@@ -110,6 +114,22 @@ export function entries(s: State, from: Day, to: Day): Entry[] {
 export const total = (c: CheckIn) => Object.values(c.balances).reduce((a, b) => a + b, 0)
 const sum = (list: { amount: number }[]) => list.reduce((a, b) => a + b.amount, 0)
 
+/** Ce qui reste pour vivre chaque mois une fois les dépenses fixes et l'épargne retirées. */
+export function monthlyBudget(s: State) {
+  const live = s.recurring.filter((r) => !r.to && !r.replaced).map(monthly)
+  const income = live.filter((v) => v > 0).reduce((a, b) => a + b, 0)
+  const fixed = 0 - live.filter((v) => v < 0).reduce((a, b) => a + b, 0)
+  const spendable = income - fixed - (s.savingGoal ?? 0)
+  return { income, fixed, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
+}
+
+const BACKUP_DAYS = 31
+/** Vrai si les données ont plus d'un mois sans avoir été sauvegardées. */
+export function backupDue(s: State, ref: Day): boolean {
+  const since = s.lastExport ?? s.checkIns[0]?.date
+  return since !== undefined && diffDays(since, ref) >= BACKUP_DAYS
+}
+
 export type Period = {
   start: CheckIn
   end: CheckIn
@@ -146,9 +166,30 @@ export function computePeriod(s: State, start: CheckIn, end: CheckIn): Period {
 
 export const periods = (s: State): Period[] => s.checkIns.slice(1).map((c, i) => computePeriod(s, s.checkIns[i]!, c))
 
+/** Dernier mois couvert par la période : le point du 1er février clôt janvier. */
+export const periodMonth = (p: Pick<Period, 'start' | 'end'>) => Math.max(monthIndex(p.start.date), monthIndex(p.end.date) - 1)
+
+/** Variation réelle du total, hors livrets ajoutés au suivi. */
+export const periodChange = (p: Period) => total(p.end) - total(p.start) - p.added
+
+export type Year = { year: number; periods: Period[]; earned: number; spent: number; saved: number; best: Period | null }
+
+/** Bilans regroupés par année, la plus récente en premier. */
+export function years(s: State): Year[] {
+  const all = periods(s)
+  const list = [...new Set(all.map((p) => Math.floor(periodMonth(p) / 12)))].sort((a, b) => b - a)
+  return list.map((year) => {
+    const ps = all.filter((p) => Math.floor(periodMonth(p) / 12) === year)
+    const earned = ps.reduce((a, p) => a + p.income + Math.max(0, p.untracked), 0)
+    const spent = 0 - ps.reduce((a, p) => a + p.expenses + Math.min(0, p.untracked), 0)
+    const top = ps.reduce((a, p) => (periodChange(p) > periodChange(a) ? p : a))
+    return { year, periods: ps, earned, spent, saved: earned - spent, best: ps.length > 1 && periodChange(top) > 0 ? top : null }
+  })
+}
+
 export function periodLabel(p: Pick<Period, 'start' | 'end'>): string {
   const a = monthIndex(p.start.date)
-  const b = Math.max(a, monthIndex(p.end.date) - 1)
+  const b = periodMonth(p)
   const year = Math.floor(b / 12)
   return capitalize(a === b ? `${monthName(a)} ${year}` : `${monthName(a)} – ${monthName(b)} ${year}`)
 }
@@ -274,5 +315,7 @@ export function parseBackup(raw: unknown): State {
       return { id: str(x.id), name: str(x.name), icon: str(x.icon), amount: int(x.amount), date: day(x.date) }
     }),
     theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'auto',
+    savingGoal: o.savingGoal === undefined ? undefined : Math.max(0, int(o.savingGoal)),
+    lastExport: optDay(o.lastExport),
   }
 }

@@ -1,26 +1,17 @@
-import { Download, Upload } from 'lucide-react'
+import { BellPlus, Download, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { emptyState, parseBackup, type State } from '../lib/budget'
+import { longDay } from '../lib/dates'
+import { useExport } from '../backup'
 import { useStore } from '../store'
 import { Button, ConfirmButton, Segmented, Sheet } from '../ui'
 
-async function exportBackup(state: State, today: string) {
-  const file = new File([JSON.stringify(state, null, 2)], `compteo-${today}.json`, { type: 'application/json' })
-  // Dans une app de l'écran d'accueil, la feuille de partage iOS est la voie fiable vers « Fichiers ».
-  if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file] })
-    return
-  }
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
+/** `webcal:` ouvre directement l'app Calendrier, même depuis une app de l'écran d'accueil. */
+const reminderUrl = () => new URL('rappel.ics', document.baseURI).href.replace(/^https?:/, 'webcal:')
 
 export function Settings({ onClose }: { onClose: () => void }) {
-  const { state, today, update } = useStore()
+  const { state, update } = useStore()
+  const doExport = useExport()
   const input = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState<State | null>(null)
@@ -51,16 +42,20 @@ export function Settings({ onClose }: { onClose: () => void }) {
           <Segmented label="Apparence" value={state.theme} options={[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]} onChange={(theme) => update((s) => ({ ...s, theme }))} />
         </section>
         <section className="space-y-3">
+          <h3 className="font-semibold">Rappel du 1er</h3>
+          <p className="text-muted">Ton calendrier te préviendra chaque 1er du mois à 10 h. Si ton iPhone le propose, garde les alarmes activées.</p>
+          <a href={reminderUrl()} className="press flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-soft px-5 text-[1.0625rem] font-semibold">
+            <BellPlus size={20} aria-hidden /> Ajouter au calendrier
+          </a>
+        </section>
+        <section className="space-y-3">
           <h3 className="font-semibold">Sauvegarde</h3>
           <p className="text-muted">Tes données sont uniquement sur cet appareil. Exporte-les de temps en temps, par exemple dans Fichiers ou iCloud Drive.</p>
+          {hasData && <p className="text-muted">{state.lastExport ? `Dernière sauvegarde : ${longDay(state.lastExport)}.` : 'Aucune sauvegarde pour le moment.'}</p>}
           {hasData && (
             <Button
               kind="soft"
-              onClick={() =>
-                exportBackup(state, today).catch((e: unknown) => {
-                  if (!(e instanceof DOMException && e.name === 'AbortError')) setMessage("L'export n'a pas marché. Réessaie.")
-                })
-              }
+              onClick={async () => setMessage((await doExport()) === 'failed' ? "L'export n'a pas marché. Réessaie." : '')}
             >
               <Download size={20} aria-hidden /> Exporter
             </Button>

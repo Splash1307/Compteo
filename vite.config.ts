@@ -12,6 +12,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+      // Le rappel est un vrai fichier : ne pas le remplacer par la page de l'app.
+      workbox: { navigateFallbackDenylist: [/\.ics$/] },
       manifest: {
         name: 'Compteo',
         short_name: 'Compteo',

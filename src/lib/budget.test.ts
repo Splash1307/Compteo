@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAccount, checkInDue, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
+  addAccount, backupDue, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
   occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
 } from './budget'
 import { isDay, shortDay } from './dates'
@@ -84,6 +84,38 @@ describe('bilans', () => {
   })
 })
 
+describe('budget, année et sauvegarde', () => {
+  it('calcule ce qu’on peut dépenser, sans les récurrents arrêtés ou remplacés', () => {
+    const s = state({
+      savingGoal: 30000,
+      recurring: [
+        rec({ id: '1', amount: 185000 }), rec({ id: '2', amount: -70900 }),
+        rec({ id: '3', amount: -99999, to: '2026-01-31' }), rec({ id: '4', amount: -99999, to: '2026-01-31', replaced: true }),
+      ],
+    })
+    const b = monthlyBudget(s)
+    expect([b.income, b.fixed, b.spendable, Math.round(b.perWeek)]).toEqual([185000, 70900, 84100, 19341])
+    expect(monthlyBudget(state({ savingGoal: 5000 })).spendable).toBe(-5000)
+  })
+  it('range décembre dans la bonne année et fait les totaux', () => {
+    const at = (date: string, a: number) => ({ date, balances: { a } })
+    const s = state({
+      checkIns: [at('2026-11-01', 1000), at('2026-12-01', 1500), at('2027-01-01', 1200), at('2027-02-02', 1300)],
+      oneOffs: [{ id: 'o', name: 'x', icon: 'x', amount: 700, date: '2026-11-10' }],
+    })
+    const [y27, y26] = years(s)
+    expect(y27).toMatchObject({ year: 2027, earned: 100, spent: 0, saved: 100, best: null })
+    expect(y26).toMatchObject({ year: 2026, earned: 700, spent: 500, saved: 200 })
+    expect(y26!.best!.end.date).toBe('2026-12-01')
+    expect(years(state({}))).toEqual([])
+  })
+  it('réclame une sauvegarde après un mois', () => {
+    const s = state({ checkIns: [{ date: '2026-01-01', balances: { a: 1 } }] })
+    expect([backupDue(state({}), '2026-05-01'), backupDue(s, '2026-01-31'), backupDue(s, '2026-02-01')]).toEqual([false, false, true])
+    expect(backupDue({ ...s, lastExport: '2026-02-01' }, '2026-02-20')).toBe(false)
+  })
+})
+
 describe('modifier un récurrent', () => {
   const s = state({ recurring: [rec({})] })
   it('garde l’ancien prix pour le passé', () => {
@@ -111,6 +143,8 @@ describe('montants et sauvegardes', () => {
   it('aller-retour, et refus des fichiers abîmés', () => {
     const s = state({ checkIns: [{ date: '2026-03-01', balances: { a: 1 } }], recurring: [rec({})], oneOffs: [{ id: 'o', name: 'Papy', icon: '🎁', amount: 5000, date: '2026-03-02' }] })
     expect(parseBackup(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    const more = { ...s, savingGoal: 30000, lastExport: '2026-03-02' }
+    expect(parseBackup(JSON.parse(JSON.stringify(more)))).toEqual(more)
     for (const bad of [null, {}, { ...s, version: 2 }, { ...s, recurring: [{ ...rec({}), rule: { unit: 'month', every: 0 } }] }, { ...s, checkIns: [{ date: 'x', balances: {} }] }])
       expect(() => parseBackup(bad)).toThrow()
   })

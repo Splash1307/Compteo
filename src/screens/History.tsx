@@ -1,10 +1,11 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { OpenSheet } from '../App'
-import { entries, periodLabel, periods, total, type Entry, type Period } from '../lib/budget'
+import { entries, periodChange, periodLabel, periods, total, type Entry, type Period } from '../lib/budget'
 import { addDays, longDay, shortDay } from '../lib/dates'
 import { euros, signed } from '../lib/money'
 import { useStore } from '../store'
+import { YearView } from './YearView'
 import { amountClass, Button, Card, Empty, Icon, Row, Segmented, Title } from '../ui'
 
 const EntryList = ({ list }: { list: Entry[] }) => (
@@ -25,7 +26,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 function PeriodCard({ p }: { p: Period }) {
-  const change = total(p.end) - total(p.start) - p.added
+  const change = periodChange(p)
   return (
     <Card>
       <div className="flex items-baseline justify-between gap-3">
@@ -56,7 +57,7 @@ function PeriodCard({ p }: { p: Period }) {
 
 export function History({ open }: { open: OpenSheet }) {
   const { state, today } = useStore()
-  const [view, setView] = useState<'periods' | 'oneOffs' | 'checkIns'>('periods')
+  const [view, setView] = useState<'periods' | 'year' | 'oneOffs' | 'checkIns'>('periods')
   const last = state.checkIns.at(-1)
   const current = last ? entries(state, addDays(last.date, 1), today).reverse() : []
   const done = periods(state).reverse()
@@ -65,7 +66,7 @@ export function History({ open }: { open: OpenSheet }) {
   return (
     <>
       <Title>Historique</Title>
-      <Segmented label="Afficher" value={view} options={[['periods', 'Bilans'], ['oneOffs', 'Ponctuels'], ['checkIns', 'Soldes']]} onChange={setView} />
+      <Segmented label="Afficher" value={view} options={[['periods', 'Bilans'], ['year', 'Année'], ['oneOffs', 'Ponctuels'], ['checkIns', 'Soldes']]} onChange={setView} />
 
       {view === 'periods' && (
         <>
@@ -84,6 +85,8 @@ export function History({ open }: { open: OpenSheet }) {
           )}
         </>
       )}
+
+      {view === 'year' && <YearView />}
 
       {view === 'oneOffs' &&
         (oneOffs.length === 0 ? (

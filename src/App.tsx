@@ -1,6 +1,7 @@
 import { CalendarClock, House, Plus, ReceiptText, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { AccountForm } from './forms/AccountForm'
+import { BudgetForm } from './forms/BudgetForm'
 import { AddMenu } from './forms/AddMenu'
 import { CheckInForm } from './forms/CheckInForm'
 import { OneOffForm } from './forms/OneOffForm'
@@ -17,6 +18,7 @@ import { useStore } from './store'
 export type SheetState =
   | { kind: 'add' }
   | { kind: 'settings' }
+  | { kind: 'budget' }
   | { kind: 'checkIn'; date?: string }
   | { kind: 'account'; item?: Account }
   | { kind: 'recurring'; item?: Recurring }
@@ -91,6 +93,7 @@ export function App() {
 
       {sheet?.kind === 'add' && <AddMenu open={setSheet} onClose={close} />}
       {sheet?.kind === 'settings' && <Settings onClose={close} />}
+      {sheet?.kind === 'budget' && <BudgetForm onClose={close} />}
       {sheet?.kind === 'checkIn' && <CheckInForm originalDate={sheet.date} onClose={close} />}
       {sheet?.kind === 'account' && <AccountForm item={sheet.item} onClose={close} />}
       {sheet?.kind === 'recurring' && <RecurringForm item={sheet.item} onClose={close} />}
