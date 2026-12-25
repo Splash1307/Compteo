@@ -1,14 +1,14 @@
 import { ArrowRight, Download, Settings2 } from 'lucide-react'
-import type { OpenSheet } from '../App'
+import type { OpenSheet, Tab } from '../App'
 import { BalanceChart } from '../Chart'
 import { useExport } from '../backup'
-import { backupDue, checkInDue, dailySpending, forecast, monthlyBudget, periodChange, periods, total } from '../lib/budget'
-import { monthIndex, monthName, shortDay } from '../lib/dates'
+import { backupDue, checkInDue, dailySpending, entries, forecast, monthlyBudget, periodChange, periods, total } from '../lib/budget'
+import { addDays, monthIndex, monthName, relativeDay, shortDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
-import { Card, Title } from '../ui'
+import { amountClass, Card, Icon, Row, Title } from '../ui'
 
-export function Home({ open }: { open: OpenSheet }) {
+export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
   const { state, today } = useStore()
   const last = state.checkIns.at(-1)
   const due = checkInDue(state, today)
@@ -18,6 +18,7 @@ export function Home({ open }: { open: OpenSheet }) {
   const budget = monthlyBudget(state)
   const daily = dailySpending(state)
   const doExport = useExport()
+  const soon = entries(state, today, addDays(today, 30)).slice(0, 5)
 
   return (
     <>
@@ -98,6 +99,20 @@ export function Home({ open }: { open: OpenSheet }) {
               ? "En comptant ce que tu as noté. Tes dépenses du quotidien s'ajouteront à l'estimation après ton prochain point."
               : `Dont environ ${eurosRound(f.known - f.withDaily)} de dépenses du quotidien, d'après tes derniers mois.`}
           </p>
+        </Card>
+      )}
+
+      {soon.length > 0 && (
+        <Card>
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="font-semibold">À venir</h2>
+            <button type="button" onClick={() => go('recurring')} className="-my-2 min-h-11 font-medium text-brand">Tout voir</button>
+          </div>
+          <ul className="divide-y divide-line">
+            {soon.map((e) => (
+              <Row key={e.key} icon={<Icon>{e.icon}</Icon>} title={e.name} detail={relativeDay(e.date, today)} value={<span className={amountClass(e.amount)}>{signed(e.amount)}</span>} />
+            ))}
+          </ul>
         </Card>
       )}
 
