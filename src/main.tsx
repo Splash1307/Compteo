@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './index.css'
+import { UpdateButton } from './UpdateButton'
 import { load } from './lib/db'
 import { StoreProvider } from './store'
 
@@ -12,6 +13,7 @@ load().then(
       <StrictMode>
         <StoreProvider initial={initial}>
           <App />
+          <UpdateButton />
         </StoreProvider>
       </StrictMode>,
     ),

@@ -6,11 +6,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // Chemins relatifs : l'app marche quel que soit le nom du dépôt sur GitHub Pages.
   base: './',
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // La nouvelle version attend que la personne appuie sur « Mettre à jour ».
+      registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
       // Le rappel est un vrai fichier : ne pas le remplacer par la page de l'app.
       workbox: { navigateFallbackDenylist: [/\.ics$/] },

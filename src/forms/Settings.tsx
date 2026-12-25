@@ -9,6 +9,9 @@ import { Button, ConfirmButton, Segmented, Sheet } from '../ui'
 /** `webcal:` ouvre directement l'app Calendrier, même depuis une app de l'écran d'accueil. */
 const reminderUrl = () => new URL('rappel.ics', document.baseURI).href.replace(/^https?:/, 'webcal:')
 
+declare const __BUILD_DATE__: string
+const version = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(__BUILD_DATE__))
+
 export function Settings({ onClose }: { onClose: () => void }) {
   const { state, update } = useStore()
   const doExport = useExport()
@@ -101,6 +104,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             Effacer toutes mes données
           </ConfirmButton>
         )}
+        <p className="text-center text-sm text-muted">Version du {version}</p>
       </div>
     </Sheet>
   )
