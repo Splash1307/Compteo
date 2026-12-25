@@ -80,11 +80,11 @@ export function Accounts({ open }: { open: OpenSheet }) {
               />
             ))}
           </ul>
-          <p className="mt-2 flex justify-between gap-3 border-t border-line pt-3 font-semibold">
-            <span>{free >= 0 ? 'Libre, sans projet' : 'En trop dans tes cagnottes'}</span>
-            <span className="num">{euros(Math.abs(free))}</span>
-          </p>
-          {free < 0 && <p className="mt-1 text-[0.9375rem] text-danger">Tes cagnottes dépassent ce que tu as sur tes comptes. Retire de l'argent de l'une d'elles.</p>}
+          {free < 0 && (
+            <p className="mt-2 border-t border-line pt-3 text-[0.9375rem] text-danger">
+              Tes cagnottes dépassent de {euros(-free)} ce que tu as sur tes comptes. Retire de l'argent de l'une d'elles.
+            </p>
+          )}
         </Card>
       )}
       {closed.length > 0 && (

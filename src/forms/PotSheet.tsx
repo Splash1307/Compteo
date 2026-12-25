@@ -51,7 +51,7 @@ export function PotSheet({ id, open, onClose }: { id: string; open: OpenSheet; o
         <Field
           label="Montant"
           error={tooMuch ? `Il n'y a que ${euros(balance)} dans cette cagnotte.` : tried && !amountOk && 'Entre un montant, par exemple 50.'}
-          hint={over && "C'est plus que ton argent libre. Tu peux quand même l'ajouter."}
+          hint={over && "C'est plus que ce qu'il te reste hors cagnottes. Tu peux quand même l'ajouter."}
         >
           <AmountInput value={amount} onValue={setAmount} placeholder="0" />
         </Field>
