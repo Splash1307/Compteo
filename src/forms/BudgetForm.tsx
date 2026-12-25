@@ -33,6 +33,7 @@ export function BudgetForm({ onClose }: { onClose: () => void }) {
           <div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold"><dt>Pour vivre, par mois</dt><dd className="num">{eurosRound(b.spendable)}</dd></div>
           {b.spendable > 0 && <div className="flex justify-between gap-3"><dt>Par semaine</dt><dd className="num font-semibold">{eurosRound(b.perWeek)}</dd></div>}
         </dl>
+        {b.income === 0 && <p className="text-[0.9375rem]">Ajoute aussi ton salaire avec + puis Récurrent : ce qu'il te reste pour vivre s'affichera sur l'accueil.</p>}
         <p className="text-sm text-muted">Calculé avec tes récurrents. Les dépenses annuelles sont étalées sur 12 mois, et les ponctuels ne comptent pas.</p>
         <Button type="submit">Enregistrer</Button>
       </form>
