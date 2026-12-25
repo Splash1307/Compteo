@@ -1,4 +1,5 @@
 import { addDays, capitalize, dayInMonth, diffDays, endOfMonth, isDay as isValidDay, monthIndex, monthName, type Day } from './dates'
+import { upgradeIcon } from './icons'
 
 export type Account = { id: string; name: string; color: number; closed?: boolean }
 
@@ -38,9 +39,11 @@ export type State = {
   savingGoal?: number
   /** Jour du dernier export d'une sauvegarde. */
   lastExport?: Day
+  /** Vrai une fois les anciens emojis automatiques remplacés par des logos. */
+  logos?: true
 }
 
-export const emptyState: State = { version: 1, accounts: [], checkIns: [], recurring: [], oneOffs: [], theme: 'auto' }
+export const emptyState: State = { version: 1, accounts: [], checkIns: [], recurring: [], oneOffs: [], theme: 'auto', logos: true }
 
 export type Entry = { key: string; sourceId: string; name: string; icon: string; amount: number; date: Day; kind: 'recurring' | 'oneOff' }
 
@@ -284,6 +287,7 @@ export function parseBackup(raw: unknown): State {
   })
   const ids = new Set(accounts.map((a) => a.id))
   const base: State = { ...emptyState, accounts }
+  const withLogo = o.logos === true ? <T,>(x: T) => x : upgradeIcon
   return {
     ...arr(o.checkIns)
       .map((v): CheckIn => {
@@ -298,7 +302,7 @@ export function parseBackup(raw: unknown): State {
       const unit = rule.unit
       const every = int(rule.every)
       if ((unit !== 'day' && unit !== 'week' && unit !== 'month') || every < 1 || every > 999) return fail()
-      return {
+      return withLogo({
         id: str(r.id),
         name: str(r.name),
         icon: str(r.icon),
@@ -308,11 +312,11 @@ export function parseBackup(raw: unknown): State {
         from: optDay(r.from),
         to: optDay(r.to),
         replaced: r.replaced === true || undefined,
-      }
+      })
     }),
     oneOffs: arr(o.oneOffs).map((v): OneOff => {
       const x = obj(v)
-      return { id: str(x.id), name: str(x.name), icon: str(x.icon), amount: int(x.amount), date: day(x.date) }
+      return withLogo({ id: str(x.id), name: str(x.name), icon: str(x.icon), amount: int(x.amount), date: day(x.date) })
     }),
     theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'auto',
     savingGoal: o.savingGoal === undefined ? undefined : Math.max(0, int(o.savingGoal)),

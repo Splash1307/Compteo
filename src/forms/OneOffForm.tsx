@@ -3,7 +3,8 @@ import type { OneOff } from '../lib/budget'
 import { parseAmount, toInput } from '../lib/money'
 import { useStore } from '../store'
 import { AmountInput, Button, ConfirmButton, Field, Segmented, Sheet } from '../ui'
-import { guessIcon, IconPicker } from './icons'
+import { guessIcon } from '../lib/icons'
+import { IconPicker } from './icons'
 
 export function OneOffForm({ item, income: initialIncome = true, onClose }: { item?: OneOff; income?: boolean; onClose: () => void }) {
   const { today, update } = useStore()

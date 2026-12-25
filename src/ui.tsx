@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { findBrand, isBrandId, type Brand } from './lib/icons'
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 
 export const colorVar = (i: number) => `var(--c${i % 8})`
@@ -149,8 +150,24 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
+export function BrandLogo({ brand }: { brand: Brand }) {
+  return (
+    // Le liseré garde visibles les logos noirs en sombre et blancs en clair.
+    <span className="grid size-full place-items-center rounded-2xl inset-ring inset-ring-[rgb(128_140_134/0.35)]" style={{ background: brand.bg }}>
+      <svg viewBox="0 0 24 24" className="size-[54%]" fill={brand.fg} aria-hidden>
+        <path d={brand.path} />
+      </svg>
+    </span>
+  )
+}
+
 export function Icon({ children }: { children: string }) {
-  return <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-soft text-xl">{children}</span>
+  const brand = findBrand(children)
+  return (
+    <span aria-hidden className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-soft text-xl">
+      {brand ? <BrandLogo brand={brand} /> : isBrandId(children) ? '🧾' : children}
+    </span>
+  )
 }
 
 /** Ligne de liste : icône, libellé et détail à gauche, montant à droite. */

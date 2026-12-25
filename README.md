@@ -21,3 +21,5 @@ npm run build   # version de production dans dist/
 ```
 
 Règle de calcul : un point contient les soldes **après** les opérations du jour. Une opération datée du jour du point appartient donc à la période qui se termine.
+
+Les logos viennent de [Simple Icons](https://simpleicons.org) et appartiennent à leurs marques respectives.

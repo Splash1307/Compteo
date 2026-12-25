@@ -4,7 +4,8 @@ import { addDays, relativeDay } from '../lib/dates'
 import { eurosRound, euros, parseAmount, toInput } from '../lib/money'
 import { useStore } from '../store'
 import { AmountInput, Button, ConfirmButton, Field, Segmented, Sheet } from '../ui'
-import { guessIcon, IconPicker } from './icons'
+import { guessIcon } from '../lib/icons'
+import { IconPicker } from './icons'
 
 const presets: { id: string; label: string; rule: Rule }[] = [
   { id: 'month', label: 'Chaque mois', rule: { unit: 'month', every: 1 } },

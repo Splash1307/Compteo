@@ -1,22 +1,6 @@
-const guesses: [RegExp, string][] = [
-  [/salaire|paie|paye|prime/i, '💼'],
-  [/papi|papy|mamie|mamy|cadeau|anniv|no[eë]l|ch[eè]que/i, '🎁'],
-  [/spotify|deezer|music|musique/i, '🎧'],
-  [/apple|icloud|google|cloud/i, '☁️'],
-  [/netflix|disney|prime vid|canal|cin[eé]|stream/i, '🎬'],
-  [/sport|gym|fit|muscu|basic/i, '🏋️'],
-  [/loyer|maison|appart|cr[eé]dit immo/i, '🏠'],
-  [/t[eé]l|mobile|forfait|free|sfr|orange|bouygues|sosh/i, '📱'],
-  [/internet|box|wifi/i, '🛜'],
-  [/[eé]lec|edf|engie|gaz|eau/i, '💡'],
-  [/voiture|auto|essence|carburant|parking/i, '🚗'],
-  [/train|sncf|navigo|bus|m[eé]tro|transport/i, '🚆'],
-  [/avion|voyage|vacance|h[oô]tel/i, '✈️'],
-  [/assur|mutuelle/i, '🛡️'],
-  [/jeu|game|playstation|xbox|nintendo|steam/i, '🎮'],
-  [/course|resto|repas/i, '🍽️'],
-]
-export const guessIcon = (name: string, income: boolean) => guesses.find(([r]) => r.test(name))?.[1] ?? (income ? '💰' : '🧾')
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { brands } from '../lib/icons'
+import { BrandLogo } from '../ui'
 
 const names: Record<string, string> = {
   '🧾': 'Facture', '💰': 'Argent', '💼': 'Travail', '🎁': 'Cadeau', '🎧': 'Musique', '☁️': 'Cloud', '🎬': 'Vidéo', '🏋️': 'Sport',
@@ -24,24 +8,48 @@ const names: Record<string, string> = {
   '🛡️': 'Assurance', '🎮': 'Jeux', '🍽️': 'Repas', '🛍️': 'Achats', '🏥': 'Santé', '🐾': 'Animaux', '📚': 'Études', '🏦': 'Banque', '❤️': 'Don',
 }
 
-export function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+const emojis = Object.entries(names).map(([id, label]) => ({ id, label, view: id as ReactNode }))
+const logos = [...brands]
+  .sort((a, b) => a.label.localeCompare(b.label))
+  .map((b) => ({ id: b.id, label: b.label, view: <BrandLogo brand={b} /> }))
+
+function Strip({ title, items, value, onChange }: { title: string; items: { id: string; label: string; view: ReactNode }[]; value: string; onChange: (v: string) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Garde visible l'icône choisie, par exemple quand elle est devinée d'après le nom.
+  useLayoutEffect(() => {
+    const el = box.current!
+    const on = el.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (!on) return
+    const a = el.getBoundingClientRect()
+    const b = on.getBoundingClientRect()
+    if (b.left < a.left || b.right > a.right) el.scrollLeft += b.left - a.left - (a.width - b.width) / 2
+  }, [value])
   return (
     <div>
-      <p className="mb-1.5 text-sm font-medium text-muted">Icône</p>
-      <div role="group" aria-label="Icône" className="-mx-5 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]">
-        {Object.entries(names).map(([e, label]) => (
+      <p className="mb-1.5 text-sm font-medium text-muted">{title}</p>
+      <div ref={box} role="group" aria-label={title} className="-mx-5 flex gap-2.5 overflow-x-auto px-5 py-1 [scrollbar-width:none]">
+        {items.map((i) => (
           <button
-            key={e}
+            key={i.id}
             type="button"
-            aria-label={label}
-            aria-pressed={value === e}
-            onClick={() => onChange(e)}
-            className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-soft text-xl ${value === e ? 'outline-2 outline-brand' : ''}`}
+            aria-label={i.label}
+            aria-pressed={value === i.id}
+            onClick={() => onChange(i.id)}
+            className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-soft text-xl ${value === i.id ? 'outline-3 outline-brand' : ''}`}
           >
-            {e}
+            {i.view}
           </button>
         ))}
       </div>
     </div>
+  )
+}
+
+export function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <>
+      <Strip title="Icône" items={emojis} value={value} onChange={onChange} />
+      <Strip title="Ou un logo" items={logos} value={value} onChange={onChange} />
+    </>
   )
 }
