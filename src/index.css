@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f1f4f2;
+  --card: #ffffff;
+  --soft: #e6ebe8;
+  --line: #e1e7e3;
+  --ink: #10201a;
+  --muted: #5b6b64;
+  --brand: #0e5a43;
+  --brand-ink: #ffffff;
+  --in: #0b7a4b;
+  --danger: #c0322f;
+  --c0: #257de0; --c1: #f47230; --c2: #00b894; --c3: #f2a600;
+  --c4: #ee7fac; --c5: #008a17; --c6: #6a4ce2; --c7: #ec4647;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a110e;
+  --card: #141d19;
+  --soft: #202c27;
+  --line: #24312b;
+  --ink: #ecf3ef;
+  --muted: #94a69d;
+  --brand: #c5f06b;
+  --brand-ink: #14240a;
+  --in: #5fd59b;
+  --danger: #ff8078;
+  --c0: #338ced; --c1: #e76624; --c2: #00a888; --c3: #d28e05;
+  --c4: #e24d8b; --c5: #0aac23; --c6: #9887ef; --c7: #eb6263;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-in: var(--in);
+  --color-danger: var(--danger);
+  --color-forest: #0c3b2d;
+  --color-lime: #c5f06b;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-num: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  button, summary, label { touch-action: manipulation; }
+  button { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  [tabindex='-1']:focus { outline: none; }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@utility num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+/* 16px minimum : en dessous, iOS zoome sur le champ. */
+@utility field {
+  width: 100%;
+  min-width: 0;
+  height: 3.25rem;
+  padding-inline: 1rem;
+  border-radius: 1rem;
+  background: var(--soft);
+  font-size: 1.0625rem;
+  color: var(--ink);
+  appearance: none;
+  text-align: left;
+  &::placeholder { color: var(--muted); }
+}
+
+input[type='date']::-webkit-date-and-time-value { text-align: left; }
+
+dialog.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 34rem;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 1.5rem);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--card);
+  color: var(--ink);
+}
+dialog.sheet::backdrop { background: rgb(4 14 10 / 0.5); }
+html:has(dialog.sheet[open]) { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet { animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  dialog.sheet::backdrop { animation: fade-in 0.25s ease-out; }
+  .screen { animation: screen-in 0.25s ease-out; }
+  .press { transition: transform 0.12s ease-out; }
+  .press:active { transform: scale(0.97); }
+}
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } }

@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addAccount, checkInDue, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
+  occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
+} from './budget'
+import { isDay, shortDay } from './dates'
+import { euros, parseAmount, toInput } from './money'
+
+const rec = (p: Partial<Recurring>): Recurring => ({
+  id: 'r', name: 'R', icon: '🎧', amount: -1000, rule: { unit: 'month', every: 1 }, start: '2026-01-05', ...p,
+})
+const state = (p: Partial<State>): State => ({ ...emptyState, accounts: [{ id: 'a', name: 'Courant', color: 0 }], ...p })
+
+describe('échéances', () => {
+  it('chaque mois, le 31 est ramené à la fin des mois courts puis revient au 31', () => {
+    expect(occurrences(rec({ start: '2026-01-31' }), '2026-01-01', '2026-04-30')).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'])
+    expect(occurrences(rec({ start: '2028-01-30' }), '2028-02-01', '2028-02-29')).toEqual(['2028-02-29'])
+  })
+  it('dernier jour du mois, même en partant du milieu', () => {
+    expect(occurrences(rec({ start: '2026-02-10', rule: { unit: 'month', every: 1, lastDay: true } }), '2026-01-01', '2026-04-29')).toEqual(['2026-02-28', '2026-03-31'])
+  })
+  it('toutes les 4 semaines, calé sur la première date, y compris au changement d’heure', () => {
+    const r = rec({ start: '2026-03-02', rule: { unit: 'week', every: 4 } })
+    expect(occurrences(r, '2026-03-03', '2026-05-31')).toEqual(['2026-03-30', '2026-04-27', '2026-05-25'])
+    expect(nextOccurrence(r, '2026-03-30')).toBe('2026-03-30')
+  })
+  it('chaque année et tous les 3 mois', () => {
+    expect(nextOccurrence(rec({ start: '2024-02-29', rule: { unit: 'month', every: 12 } }), '2026-03-01')).toBe('2027-02-28')
+    expect(occurrences(rec({ start: '2025-11-15', rule: { unit: 'month', every: 3 } }), '2026-01-01', '2026-06-01')).toEqual(['2026-02-15', '2026-05-15'])
+  })
+  it('respecte les bornes et ne génère rien avant le début', () => {
+    expect(occurrences(rec({ from: '2026-02-06', to: '2026-04-05' }), '2025-01-01', '2026-12-31')).toEqual(['2026-03-05', '2026-04-05'])
+    expect(nextOccurrence(rec({ to: '2026-02-01' }), '2026-02-02')).toBeNull()
+  })
+  it('coût moyen', () => {
+    expect(yearly(rec({}))).toBe(-12000)
+    expect(Math.round(monthly(rec({ amount: -3000, rule: { unit: 'week', every: 4 } })))).toBe(-3261)
+  })
+})
+
+describe('bilans', () => {
+  const s = state({
+    checkIns: [{ date: '2026-03-01', balances: { a: 300000 } }, { date: '2026-04-01', balances: { a: 370000 } }],
+    recurring: [
+      rec({ id: 's', amount: 180000, start: '2026-01-31', rule: { unit: 'month', every: 1, lastDay: true } }),
+      rec({ id: 'l', amount: -40000, start: '2026-01-05' }),
+    ],
+  })
+  it('déduit les dépenses du quotidien', () => {
+    const p = periods(s)[0]!
+    expect([p.income, p.expenses, p.untracked]).toEqual([180000, -40000, -70000])
+    expect(periodLabel(p)).toBe('Mars 2026')
+  })
+  it('une opération du 1er appartient à la période qui se termine, jamais aux deux', () => {
+    const t = { ...s, recurring: [rec({ start: '2026-03-01' })], checkIns: [...s.checkIns, { date: '2026-05-01', balances: { a: 0 } }] }
+    expect(periods(t).map((p) => p.entries.map((e) => e.date))).toEqual([['2026-04-01'], ['2026-05-01']])
+  })
+  it('un livret ajouté n’est pas un gain, un livret clôturé puis viré est neutre', () => {
+    const acc = [{ id: 'a', name: 'A', color: 0 }, { id: 'b', name: 'B', color: 1 }]
+    const t = state({ accounts: acc })
+    expect(computePeriod(t, { date: '2026-01-01', balances: { a: 100 } }, { date: '2026-02-01', balances: { a: 90, b: 500 } })).toMatchObject({ added: 500, untracked: -10 })
+    const closed = state({ accounts: [acc[0]!, { ...acc[1]!, closed: true }] })
+    expect(computePeriod(closed, { date: '2026-01-01', balances: { a: 100, b: 500 } }, { date: '2026-02-01', balances: { a: 600 } })).toMatchObject({ added: 0, untracked: 0 })
+  })
+  it('estime la fin de mois', () => {
+    expect(dailySpending(s)).toBeCloseTo(70000 / 31)
+    const f = forecast(s, '2026-04-10')!
+    expect(f.end).toBe('2026-04-30')
+    expect(f.known).toBe(370000 + 180000 - 40000)
+    expect(f.withDaily).toBeCloseTo(510000 - (70000 / 31) * 29)
+    expect(forecast(state({}), '2026-04-10')).toBeNull()
+  })
+  it('un seul point par mois, réclamé dès le mois suivant', () => {
+    const t = saveCheckIn(s, { date: '2026-04-03', balances: { a: 1 } })
+    expect(t.checkIns.map((c) => c.date)).toEqual(['2026-03-01', '2026-04-03'])
+    expect(saveCheckIn(s, { date: '2026-02-01', balances: { a: 1 } }, '2026-03-01').checkIns.map((c) => c.date)).toEqual(['2026-02-01', '2026-04-01'])
+    expect(checkInDue(s, '2026-04-30')).toBe(false)
+    expect(checkInDue(s, '2026-05-01')).toBe(true)
+  })
+  it('ajout et suppression de livret', () => {
+    const t = addAccount(s, { id: 'b', name: 'B', color: 1 }, 5000)
+    expect(t.checkIns.map((c) => c.balances.b)).toEqual([undefined, 5000])
+    expect(deleteAccount(t, 'a').checkIns).toEqual([{ date: '2026-04-01', balances: { b: 5000 } }])
+  })
+})
+
+describe('modifier un récurrent', () => {
+  const s = state({ recurring: [rec({})] })
+  it('garde l’ancien prix pour le passé', () => {
+    const t = updateRecurring(s, rec({ amount: -1200 }), '2026-03-05', false, 'r2')
+    expect(entries(t, '2026-01-01', '2026-04-30').map((e) => [e.date, e.amount])).toEqual([
+      ['2026-01-05', -1000], ['2026-02-05', -1000], ['2026-03-05', -1200], ['2026-04-05', -1200],
+    ])
+  })
+  it('ou réécrit tout sur demande', () => {
+    expect(updateRecurring(s, rec({ amount: -1200 }), '2026-03-05', true, 'r2').recurring).toEqual([rec({ amount: -1200 })])
+  })
+})
+
+describe('montants et sauvegardes', () => {
+  it('lit les montants à la française', () => {
+    expect(['1 234,56', '1.234,5', '12.99', '-20', '0', '1\u202f000 €'].map(parseAmount)).toEqual([123456, 123450, 1299, -2000, 0, 100000])
+    expect(['', 'abc', '1,234', '--2', '-'].map(parseAmount)).toEqual([null, null, null, null, null])
+    expect([toInput(1299), toInput(-2000), toInput(1050)]).toEqual(['12,99', '-20', '10,50'])
+    expect(euros(-0)).toBe(euros(0))
+  })
+  it('dates', () => {
+    expect([isDay('2026-02-29'), isDay('2028-02-29')]).toEqual([false, true])
+    expect([shortDay('2026-01-01'), shortDay('2026-01-21')]).toEqual(['1er janv.', '21 janv.'])
+  })
+  it('aller-retour, et refus des fichiers abîmés', () => {
+    const s = state({ checkIns: [{ date: '2026-03-01', balances: { a: 1 } }], recurring: [rec({})], oneOffs: [{ id: 'o', name: 'Papy', icon: '🎁', amount: 5000, date: '2026-03-02' }] })
+    expect(parseBackup(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    for (const bad of [null, {}, { ...s, version: 2 }, { ...s, recurring: [{ ...rec({}), rule: { unit: 'month', every: 0 } }] }, { ...s, checkIns: [{ date: 'x', balances: {} }] }])
+      expect(() => parseBackup(bad)).toThrow()
+  })
+})
