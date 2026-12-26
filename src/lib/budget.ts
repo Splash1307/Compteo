@@ -156,12 +156,14 @@ export function monthlyBudget(s: State, ref: Day) {
   const month = monthIndex(ref)
   const dated = s.recurring
     .filter((r) => r.rule.unit === 'dates')
-    .reduce((a, r) => a + totalBetween(r, dayInMonth(month, 1), dayInMonth(month, 31)), 0)
+    .map((r) => totalBetween(r, dayInMonth(month, 1), dayInMonth(month, 31)))
+  const occasionalIn = dated.filter((v) => v > 0).reduce((a, b) => a + b, 0)
+  const occasionalOut = 0 - dated.filter((v) => v < 0).reduce((a, b) => a + b, 0)
   const income = live.filter((v) => v > 0).reduce((a, b) => a + b, 0)
   const fixed = 0 - live.filter((v) => v < 0).reduce((a, b) => a + b, 0)
   const saving = (s.plan ?? []).reduce((a, t) => a + t.amount, 0)
-  const spendable = income - fixed + dated - saving
-  return { income, fixed, dated, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
+  const spendable = income - fixed + occasionalIn - occasionalOut - saving
+  return { income, fixed, occasionalIn, occasionalOut, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
 }
 
 export function mainAccount(s: State): Account | undefined {

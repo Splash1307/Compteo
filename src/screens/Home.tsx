@@ -96,8 +96,11 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
               <dl className="space-y-2">
                 <div className="flex justify-between gap-3"><dt>Rentrées</dt><dd className="num font-semibold text-in">{signed(budget.income, eurosRound)}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Dépenses fixes</dt><dd className="num font-semibold">{signed(-budget.fixed, eurosRound)}</dd></div>
-                {budget.dated !== 0 && (
-                  <div className="flex justify-between gap-3"><dt>En {monthName(monthIndex(today))} seulement</dt><dd className="num font-semibold">{signed(budget.dated, eurosRound)}</dd></div>
+                {budget.occasionalIn > 0 && (
+                  <div className="flex justify-between gap-3"><dt>Rentrées occasionnelles</dt><dd className="num font-semibold">{signed(budget.occasionalIn, eurosRound)}</dd></div>
+                )}
+                {budget.occasionalOut > 0 && (
+                  <div className="flex justify-between gap-3"><dt>Dépenses occasionnelles</dt><dd className="num font-semibold">{signed(-budget.occasionalOut, eurosRound)}</dd></div>
                 )}
                 {state.plan.map((t) => (
                   <div key={t.id} className="flex justify-between gap-3">

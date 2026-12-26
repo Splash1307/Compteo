@@ -207,6 +207,8 @@ describe('dates précises', () => {
   })
   it('compte seulement le mois concerné', () => {
     expect(['2027-01-20', '2027-02-20', '2027-03-20'].map((d) => monthlyBudget(s, d).spendable)).toEqual([75000, 100000, 70000])
+    const back = rec({ id: 'b', amount: 20000, rule: { unit: 'dates', every: 1 }, dates: [{ date: '2027-01-25' }] })
+    expect(monthlyBudget({ ...s, recurring: [...s.recurring, back] }, '2027-01-20')).toMatchObject({ occasionalIn: 20000, occasionalOut: 25000, spendable: 95000 })
   })
   it('un nouveau prix ne change pas les séjours passés', () => {
     const t = updateRecurring(s, { ...hotel, amount: -28000 }, '2027-02-01', false, 'x')

@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import type { OpenSheet } from '../App'
 import { amountOn, describeRule, findTarget, monthly, monthlyBudget, nextOccurrence, occurrences, targetName, totalBetween, type Recurring } from '../lib/budget'
-import { addDays, monthIndex, monthName, relativeDay } from '../lib/dates'
+import { addDays, relativeDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
 import { amountClass, Button, Card, Empty, Icon, Row, Title } from '../ui'
@@ -21,16 +21,19 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
   const list = state.recurring.filter((r) => !r.replaced)
   const live = list.filter((r) => !r.to).sort((x, y) => Math.abs(nextYear(y)) - Math.abs(nextYear(x)))
   const stopped = list.filter((r) => r.to)
-  const out = live.filter((r) => r.amount < 0)
+  const out = live.filter((r) => r.amount < 0 && r.rule.unit !== 'dates')
+  const occasional = live.filter((r) => r.amount < 0 && r.rule.unit === 'dates')
+  const occasionalYear = -occasional.reduce((a, r) => a + nextYear(r), 0)
   const income = live.filter((r) => r.amount > 0)
   const plan = state.plan ?? []
   const b = monthlyBudget(state, today)
   const perMonth = (l: Recurring[]) => l.reduce((a, r) => a + monthly(r), 0)
 
-  const group = (title: string, items: Recurring[]) =>
+  const group = (title: string, items: Recurring[], note?: string | false) =>
     items.length > 0 && (
       <Card>
         <h2 className="mb-1 font-semibold">{title}</h2>
+        {note && <p className="mb-1 text-[0.9375rem] text-muted">{note}</p>}
         <ul className="divide-y divide-line">
           {items.map((r) => {
             const next = nextOccurrence(r, today)
@@ -76,13 +79,14 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
         <Card>
           <p className="text-muted">Tes dépenses fixes</p>
           <p className="mt-1"><span className="num text-3xl font-bold tracking-tight">{eurosRound(-perMonth(out))}</span> <span className="text-muted">par mois</span></p>
-          <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-out.reduce((a, r) => a + nextYear(r), 0))} par an{out.some((r) => r.rule.unit === 'dates') && ', dates précises comprises'}.</p>
+          <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-perMonth(out) * 12)} par an.</p>
           {income.length > 0 && (
             <dl className="mt-4 space-y-2 border-t border-line pt-4">
               <Line label="Rentrées" value={signed(b.income, eurosRound)} />
+              {b.occasionalIn > 0 && <Line label="Rentrées occasionnelles" value={signed(b.occasionalIn, eurosRound)} />}
               <Line label="Dépenses fixes" value={signed(-b.fixed, eurosRound)} />
-              {b.dated !== 0 && <Line label={`En ${monthName(monthIndex(today))} seulement`} value={signed(b.dated, eurosRound)} />}
-              <Line strong label={b.saving > 0 ? 'Après les dépenses fixes' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed + b.dated)} />
+              {b.occasionalOut > 0 && <Line label="Dépenses occasionnelles" value={signed(-b.occasionalOut, eurosRound)} />}
+              <Line strong label={b.saving > 0 ? 'Après tes dépenses' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed + b.occasionalIn - b.occasionalOut)} />
               {b.saving > 0 && (
                 <>
                   <Line label="Épargne" value={signed(-b.saving, eurosRound)} />
@@ -93,7 +97,8 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
           )}
         </Card>
       )}
-      {group('Dépenses', out)}
+      {group('Dépenses fixes', out)}
+      {group('Dépenses occasionnelles', occasional, occasionalYear > 0 && `${eurosRound(occasionalYear)} sur les 12 prochains mois, comptés le mois où ils tombent.`)}
       {plan.length > 0 && (
         <Card>
           <h2 className="mb-1 font-semibold">Épargne</h2>
