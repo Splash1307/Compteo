@@ -3,7 +3,7 @@ import { Icon, Sheet } from '../ui'
 
 const items: { icon: string; title: string; detail: string; to: SheetState }[] = [
   { icon: '🎁', title: "Rentrée d'argent", detail: 'Un chèque, un cadeau, une vente', to: { kind: 'oneOff', income: true } },
-  { icon: '🛍️', title: 'Grosse dépense', detail: 'Un achat ponctuel à noter', to: { kind: 'oneOff', income: false } },
+  { icon: '🛍️', title: 'Grosse dépense', detail: 'Vois si tu peux te le permettre', to: { kind: 'oneOff', income: false } },
   { icon: '🔁', title: 'Récurrent', detail: 'Abonnement, loyer, salaire', to: { kind: 'recurring' } },
   { icon: '🐷', title: 'Épargner', detail: 'Chaque mois, vers tes livrets', to: { kind: 'plan' } },
   { icon: '🏖️', title: 'Cagnotte', detail: 'Vacances, voiture, cadeaux…', to: { kind: 'potForm' } },

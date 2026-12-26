@@ -5,6 +5,7 @@ import { useExport } from '../backup'
 import { backupDue, checkInDue, dailySpending, entries, forecast, findTarget, monthlyBudget, periodChange, periods, targetName, total } from '../lib/budget'
 import { addDays, monthIndex, monthName, relativeDay, shortDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
+import { MonthLines } from '../MonthLines'
 import { useStore } from '../store'
 import { PlanTodo } from './PlanTodo'
 import { amountClass, Card, Icon, Row, Title } from '../ui'
@@ -94,14 +95,7 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
                 <ChevronDown size={20} aria-hidden className="transition-transform group-open:rotate-180" />
               </summary>
               <dl className="space-y-2">
-                <div className="flex justify-between gap-3"><dt>Rentrées</dt><dd className="num font-semibold text-in">{signed(budget.income, eurosRound)}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Dépenses fixes</dt><dd className="num font-semibold">{signed(-budget.fixed, eurosRound)}</dd></div>
-                {budget.occasionalIn > 0 && (
-                  <div className="flex justify-between gap-3"><dt>Rentrées occasionnelles</dt><dd className="num font-semibold">{signed(budget.occasionalIn, eurosRound)}</dd></div>
-                )}
-                {budget.occasionalOut > 0 && (
-                  <div className="flex justify-between gap-3"><dt>Dépenses occasionnelles</dt><dd className="num font-semibold">{signed(-budget.occasionalOut, eurosRound)}</dd></div>
-                )}
+                <MonthLines b={budget} />
                 {state.plan.map((t) => (
                   <div key={t.id} className="flex justify-between gap-3">
                     <dt className="truncate">{t.to ? `Vers ${targetName(findTarget(state, t.to))}` : 'De côté'}</dt>

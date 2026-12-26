@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAccount, backupDue, deletePot, freeMoney, potMonthly, mainAccount, planDue, setPlan, togglePlanItem, type Pot, type Transfer, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
+  addAccount, backupDue, deletePot, freeMoney, potBalance, saveOneOff, type OneOff, potMonthly, mainAccount, planDue, setPlan, togglePlanItem, type Pot, type Transfer, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
   occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
 } from './budget'
 import { isDay, isWorkday, shortDay } from './dates'
@@ -136,7 +136,7 @@ describe('cagnottes', () => {
     ],
   })
   it('réserve sans toucher au total et calcule le versement utile', () => {
-    expect(freeMoney(s)).toBe(270000)
+    expect(freeMoney(s, '2027-01-01')).toBe(270000)
     expect(potMonthly(s.pots[0]!, '2026-01-10')).toBe(20000)
     expect(potMonthly(pot({ goal: 150000, due: '2026-01-31' }), '2026-01-10')).toBe(120000)
     expect([potMonthly(pot({ goal: 30000, due: '2026-07-01' }), '2026-01-10'), potMonthly(pot({ goal: 90000 }), '2026-01-10')]).toEqual([null, null])
@@ -217,6 +217,34 @@ describe('dates précises', () => {
   })
   it('se sauvegarde', () => {
     expect(parseBackup(JSON.parse(JSON.stringify(s)))).toEqual(s)
+  })
+})
+
+describe('ponctuels dans le budget du mois', () => {
+  const one = (p: Partial<OneOff>): OneOff => ({ id: 'o', name: 'x', icon: 'x', amount: -15000, date: '2027-03-10', ...p })
+  const s = state({
+    recurring: [rec({ id: 'p', amount: 100000, start: '2026-01-28' })],
+    pots: [{ id: 'v', name: 'Ski', icon: '⛷️', moves: [{ id: 'm', date: '2027-01-01', amount: 50000 }] }],
+  })
+  const left = (x: State, d: string) => monthlyBudget(x, d).spendable
+  it('une grosse dépense compte seulement son mois', () => {
+    const t = saveOneOff(s, 'o', one({}))
+    expect([left(t, '2027-02-10'), left(t, '2027-03-01'), left(t, '2027-04-01')]).toEqual([100000, 85000, 100000])
+  })
+  it("payée avec une cagnotte, elle épargne le mois et vide la cagnotte le jour venu", () => {
+    const t = saveOneOff(s, 'o', one({ split: [{ id: 't', to: 'v', amount: 15000 }] }))
+    expect(left(t, '2027-03-01')).toBe(100000)
+    expect([potBalance(t.pots[0]!, '2027-03-09'), potBalance(t.pots[0]!, '2027-03-10')]).toEqual([50000, 35000])
+    expect(parseBackup(JSON.parse(JSON.stringify(t)))).toEqual(t)
+    expect(saveOneOff(t, 'o', null)).toEqual(s)
+  })
+  it('une rentrée se répartit, le reste va dans le mois', () => {
+    const gift = one({ amount: 20000, split: [{ id: 't', to: 'v', amount: 12000 }, { id: 'u', amount: 3000 }] })
+    const t = saveOneOff(saveOneOff(s, 'o', gift), 'o', gift)
+    expect(left(t, '2027-03-01')).toBe(105000)
+    expect(t.pots[0]!.moves).toHaveLength(2)
+    expect(potBalance(t.pots[0]!, '2027-03-10')).toBe(62000)
+    expect(left(deletePot(t, 'v'), '2027-03-01')).toBe(105000)
   })
 })
 

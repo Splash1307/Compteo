@@ -29,13 +29,21 @@ export type Recurring = {
   replaced?: boolean
 }
 
-export type OneOff = { id: string; name: string; icon: string; amount: number; date: Day }
+export type OneOff = {
+  id: string
+  name: string
+  icon: string
+  amount: number
+  date: Day
+  /** Part qui ne touche pas au mois : mise de côté pour une rentrée, payée avec l'épargne pour une dépense. */
+  split?: Transfer[]
+}
 
 /** Une cagnotte réserve une part du total pour un projet. Elle ne change jamais le total. */
 export type Pot = { id: string; name: string; icon: string; goal?: number; due?: Day; moves: PotMove[] }
 export type PotMove = { id: string; date: Day; amount: number }
 
-/** Un virement prévu chaque mois depuis le compte courant, vers un livret ou une cagnotte (`to`), ou sans destination. */
+/** Un montant positif lié à un livret ou une cagnotte (`to`), ou sans destination. */
 export type Transfer = { id: string; to?: string; amount: number }
 
 export type Theme = 'auto' | 'light' | 'dark'
@@ -149,6 +157,22 @@ export function entries(s: State, from: Day, to: Day): Entry[] {
 export const total = (c: CheckIn) => Object.values(c.balances).reduce((a, b) => a + b, 0)
 const sum = (list: { amount: number }[]) => list.reduce((a, b) => a + b.amount, 0)
 
+/** Ce qu'un ponctuel change au budget du mois, en centimes signés. */
+export const monthShare = (o: OneOff) => Math.sign(o.amount) * (Math.abs(o.amount) - sum(o.split ?? []))
+
+/** Ajoute, remplace ou retire (`next` nul) un ponctuel, avec ses mouvements de cagnottes. */
+export function saveOneOff(s: State, id: string, next: OneOff | null): State {
+  const own = `${id}:`
+  const kept = next ? (s.oneOffs.some((o) => o.id === id) ? s.oneOffs.map((o) => (o.id === id ? next : o)) : [...s.oneOffs, next]) : s.oneOffs.filter((o) => o.id !== id)
+  const pots = s.pots.map((p) => {
+    const moves = (next?.split ?? [])
+      .filter((t) => t.to === p.id)
+      .map((t): PotMove => ({ id: own + t.id, date: next!.date, amount: Math.sign(next!.amount) * t.amount }))
+    return { ...p, moves: [...p.moves.filter((m) => !m.id.startsWith(own)), ...moves] }
+  })
+  return { ...s, oneOffs: kept, pots }
+}
+
 /** Ce qui reste pour vivre chaque mois une fois les dépenses fixes et les virements prévus retirés. */
 export function monthlyBudget(s: State, ref: Day) {
   const live = s.recurring.filter((r) => !r.to && !r.replaced).map(monthly)
@@ -162,8 +186,11 @@ export function monthlyBudget(s: State, ref: Day) {
   const income = live.filter((v) => v > 0).reduce((a, b) => a + b, 0)
   const fixed = 0 - live.filter((v) => v < 0).reduce((a, b) => a + b, 0)
   const saving = (s.plan ?? []).reduce((a, t) => a + t.amount, 0)
-  const spendable = income - fixed + occasionalIn - occasionalOut - saving
-  return { income, fixed, occasionalIn, occasionalOut, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
+  const oneOffs = s.oneOffs.filter((o) => monthIndex(o.date) === month).map(monthShare)
+  const oneOffIn = oneOffs.filter((v) => v > 0).reduce((a, b) => a + b, 0)
+  const oneOffOut = 0 - oneOffs.filter((v) => v < 0).reduce((a, b) => a + b, 0)
+  const spendable = income - fixed + occasionalIn - occasionalOut + oneOffIn - oneOffOut - saving
+  return { income, fixed, occasionalIn, occasionalOut, oneOffIn, oneOffOut, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
 }
 
 export function mainAccount(s: State): Account | undefined {
@@ -184,6 +211,7 @@ export const targetName = (t: Target | null) => (t ? (t.kind === 'pot' ? t.pot.n
 export const untarget = (s: State, id: string): State => ({
   ...s,
   plan: s.plan?.map((t) => (t.to === id ? { ...t, to: undefined } : t)),
+  oneOffs: s.oneOffs.map((o) => (o.split ? { ...o, split: o.split.map((t) => (t.to === id ? { ...t, to: undefined } : t)) } : o)),
 })
 
 /** Enregistre le plan ; les paies déjà passées ne sont pas réclamées après coup. */
@@ -192,18 +220,19 @@ export function setPlan(s: State, plan: Transfer[], main: string | undefined, re
   return { ...s, plan, mainAccount: main, planDone: had ? s.planDone : addDays(ref, -1) }
 }
 
-export const potBalance = (p: Pot) => p.moves.reduce((a, m) => a + m.amount, 0)
+/** Contenu d'une cagnotte à une date : les mouvements à venir ne comptent pas encore. */
+export const potBalance = (p: Pot, ref: Day) => p.moves.reduce((a, m) => (m.date <= ref ? a + m.amount : a), 0)
 
 /** Ce qui n'est réservé par aucune cagnotte, d'après le dernier point. */
-export function freeMoney(s: State): number {
+export function freeMoney(s: State, ref: Day): number {
   const last = s.checkIns.at(-1)
-  return (last ? total(last) : 0) - s.pots.reduce((a, p) => a + potBalance(p), 0)
+  return (last ? total(last) : 0) - s.pots.reduce((a, p) => a + potBalance(p, ref), 0)
 }
 
 /** Versement mensuel, arrondi à l'euro supérieur, pour atteindre l'objectif à temps, ou null s'il n'y a rien à calculer. */
 export function potMonthly(p: Pot, ref: Day): number | null {
   if (!p.goal || !p.due || p.due < ref) return null
-  const left = p.goal - potBalance(p)
+  const left = p.goal - potBalance(p, ref)
   return left > 0 ? Math.ceil(left / Math.max(1, monthIndex(p.due) - monthIndex(ref)) / 100) * 100 : null
 }
 
@@ -233,7 +262,7 @@ export function planDue(s: State, ref: Day): { date: Day; items: PlanItem[] } | 
     if (target.kind === 'pot') {
       const { pot } = target
       if (done) amount = pot.moves.find((m) => m.id === moveId(date, t.id))?.amount ?? amount
-      else if (pot.goal) amount = Math.min(amount, pot.goal - potBalance(pot))
+      else if (pot.goal) amount = Math.min(amount, pot.goal - potBalance(pot, ref))
     }
     return amount > 0 ? [{ id: t.id, target, amount, done }] : []
   })
@@ -430,16 +459,17 @@ export function parseBackup(raw: unknown): State {
     return { id: str(p.id), name: str(p.name), icon: str(p.icon), goal: p.goal === undefined ? undefined : int(p.goal), due: optDay(p.due), moves }
   })
   const known = (id: unknown) => [...accounts, ...pots].find((x) => x.id === id)?.id
+  const transfer = (v: unknown): Transfer => {
+    const t = obj(v)
+    return { id: str(t.id), to: known(t.to), amount: Math.max(0, int(t.amount)) }
+  }
   // Avant le plan du mois, l'épargne était un seul montant vers une cagnotte au plus.
   const legacy = o.savingGoal === undefined ? undefined : int(o.savingGoal) > 0 ? [{ id: 'epargne', to: o.savingPot, amount: o.savingGoal }] : []
   const rawPlan = o.plan ?? legacy
   const plan =
     rawPlan === undefined
       ? undefined
-      : arr(rawPlan).map((v): Transfer => {
-          const t = obj(v)
-          return { id: str(t.id), to: known(t.to), amount: Math.max(0, int(t.amount)) }
-        })
+      : arr(rawPlan).map(transfer)
   const checked = o.planChecked === undefined ? undefined : obj(o.planChecked)
   return {
     ...arr(o.checkIns)
@@ -476,7 +506,8 @@ export function parseBackup(raw: unknown): State {
     }),
     oneOffs: arr(o.oneOffs).map((v): OneOff => {
       const x = obj(v)
-      return withLogo({ id: str(x.id), name: str(x.name), icon: str(x.icon), amount: int(x.amount), date: day(x.date) })
+      const split = x.split === undefined ? undefined : arr(x.split).map(transfer)
+      return withLogo({ id: str(x.id), name: str(x.name), icon: str(x.icon), amount: int(x.amount), date: day(x.date), split })
     }),
     theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'auto',
     mainAccount: accounts.find((a) => a.id === o.mainAccount)?.id,

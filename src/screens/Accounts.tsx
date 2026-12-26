@@ -13,7 +13,7 @@ export function Accounts({ open }: { open: OpenSheet }) {
   const active = state.accounts.filter((a) => !a.closed)
   const closed = state.accounts.filter((a) => a.closed)
   const parts = state.accounts.map((a) => ({ a, v: last?.balances[a.id] ?? 0 })).filter((p) => p.v > 0)
-  const free = freeMoney(state)
+  const free = freeMoney(state, today)
   const due = checkInDue(state, today)
 
   return (
@@ -74,8 +74,8 @@ export function Accounts({ open }: { open: OpenSheet }) {
                 onClick={() => open({ kind: 'pot', id: p.id })}
                 icon={<Icon>{p.icon}</Icon>}
                 title={p.name}
-                detail={p.goal && <Progress value={potBalance(p)} max={p.goal} />}
-                value={euros(potBalance(p))}
+                detail={p.goal && <Progress value={potBalance(p, today)} max={p.goal} />}
+                value={euros(potBalance(p, today))}
                 sub={p.goal && `sur ${eurosRound(p.goal)}`}
               />
             ))}

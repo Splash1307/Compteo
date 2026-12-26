@@ -3,6 +3,7 @@ import type { OpenSheet } from '../App'
 import { amountOn, describeRule, findTarget, monthly, monthlyBudget, nextOccurrence, occurrences, targetName, totalBetween, type Recurring } from '../lib/budget'
 import { addDays, relativeDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
+import { MonthLines } from '../MonthLines'
 import { useStore } from '../store'
 import { amountClass, Button, Card, Empty, Icon, Row, Title } from '../ui'
 
@@ -82,11 +83,8 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
           <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-perMonth(out) * 12)} par an.</p>
           {income.length > 0 && (
             <dl className="mt-4 space-y-2 border-t border-line pt-4">
-              <Line label="Rentrées" value={signed(b.income, eurosRound)} />
-              {b.occasionalIn > 0 && <Line label="Rentrées occasionnelles" value={signed(b.occasionalIn, eurosRound)} />}
-              <Line label="Dépenses fixes" value={signed(-b.fixed, eurosRound)} />
-              {b.occasionalOut > 0 && <Line label="Dépenses occasionnelles" value={signed(-b.occasionalOut, eurosRound)} />}
-              <Line strong label={b.saving > 0 ? 'Après tes dépenses' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed + b.occasionalIn - b.occasionalOut)} />
+              <MonthLines b={b} />
+              <Line strong label={b.saving > 0 ? 'Après tes dépenses' : 'Il te reste pour le mois'} value={eurosRound(b.spendable + b.saving)} />
               {b.saving > 0 && (
                 <>
                   <Line label="Épargne" value={signed(-b.saving, eurosRound)} />

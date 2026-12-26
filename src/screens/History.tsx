@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { OpenSheet } from '../App'
-import { entries, periodChange, periodLabel, periods, total, type Entry, type Period } from '../lib/budget'
+import { entries, findTarget, periodChange, periodLabel, periods, targetName, total, type Entry, type Period } from '../lib/budget'
 import { addDays, longDay, shortDay } from '../lib/dates'
 import { euros, signed } from '../lib/money'
 import { useStore } from '../store'
@@ -97,7 +97,7 @@ export function History({ open }: { open: OpenSheet }) {
           <Card>
             <ul className="divide-y divide-line">
               {oneOffs.map((o) => (
-                <Row key={o.id} onClick={() => open({ kind: 'oneOff', item: o })} icon={<Icon>{o.icon}</Icon>} title={o.name} detail={longDay(o.date)} value={<span className={amountClass(o.amount)}>{signed(o.amount)}</span>} />
+                <Row key={o.id} onClick={() => open({ kind: 'oneOff', item: o })} icon={<Icon>{o.icon}</Icon>} title={o.name} detail={<>{longDay(o.date)}{o.split && <span className="block">{o.amount < 0 ? 'Payé avec' : 'Vers'} {o.split.map((t) => targetName(findTarget(state, t.to))).join(', ')}</span>}</>} value={<span className={amountClass(o.amount)}>{signed(o.amount)}</span>} />
               ))}
             </ul>
           </Card>

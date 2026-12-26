@@ -14,12 +14,12 @@ export function PotSheet({ id, open, onClose }: { id: string; open: OpenSheet; o
   const pot = state.pots.find((p) => p.id === id)
   if (!pot) return null
 
-  const balance = potBalance(pot)
+  const balance = potBalance(pot, today)
   const perMonth = potMonthly(pot, today)
   const cents = parseAmount(amount)
   const amountOk = cents !== null && cents > 0
   const tooMuch = way === 'out' && amountOk && cents > balance
-  const over = way === 'in' && amountOk && cents > freeMoney(state)
+  const over = way === 'in' && amountOk && cents > freeMoney(state, today)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
