@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAccount, backupDue, deletePot, freeMoney, movePot, potMonthly, savingDue, setSaving, type Pot, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
+  addAccount, backupDue, deletePot, freeMoney, potMonthly, mainAccount, planDue, setPlan, togglePlanItem, type Pot, type Transfer, checkInDue, monthlyBudget, years, computePeriod, dailySpending, deleteAccount, emptyState, entries, forecast, monthly, nextOccurrence,
   occurrences, parseBackup, periodLabel, periods, saveCheckIn, updateRecurring, yearly, type Recurring, type State,
 } from './budget'
 import { isDay, isWorkday, shortDay } from './dates'
@@ -96,7 +96,7 @@ describe('bilans', () => {
 describe('budget, année et sauvegarde', () => {
   it('calcule ce qu’on peut dépenser, sans les récurrents arrêtés ou remplacés', () => {
     const s = state({
-      savingGoal: 30000,
+      plan: [{ id: 'p', to: 'a', amount: 10000 }, { id: 'q', amount: 20000 }],
       recurring: [
         rec({ id: '1', amount: 185000 }), rec({ id: '2', amount: -70900 }),
         rec({ id: '3', amount: -99999, to: '2026-01-31' }), rec({ id: '4', amount: -99999, to: '2026-01-31', replaced: true }),
@@ -104,7 +104,7 @@ describe('budget, année et sauvegarde', () => {
     })
     const b = monthlyBudget(s)
     expect([b.income, b.fixed, b.spendable, Math.round(b.perWeek)]).toEqual([185000, 70900, 84100, 19341])
-    expect(monthlyBudget(state({ savingGoal: 5000 })).spendable).toBe(-5000)
+    expect(monthlyBudget(state({ plan: [{ id: 'p', amount: 5000 }] })).spendable).toBe(-5000)
   })
   it('range décembre dans la bonne année et fait les totaux', () => {
     const at = (date: string, a: number) => ({ date, balances: { a } })
@@ -141,28 +141,55 @@ describe('cagnottes', () => {
     expect(potMonthly(pot({ goal: 150000, due: '2026-01-31' }), '2026-01-10')).toBe(120000)
     expect([potMonthly(pot({ goal: 30000, due: '2026-07-01' }), '2026-01-10'), potMonthly(pot({ goal: 90000 }), '2026-01-10')]).toEqual([null, null])
   })
-  it('propose l’épargne à chaque paie, une seule fois, jamais pour le passé', () => {
-    const t = setSaving(s, 30000, 'v', '2026-01-10')
-    expect(savingDue(t, '2026-01-30')).toBeNull()
-    expect(savingDue(t, '2026-01-31')).toMatchObject({ amount: 30000, date: '2026-01-31' })
-    expect(savingDue(t, '2026-02-06')).toMatchObject({ date: '2026-01-31' })
-    const paid = { ...movePot(t, 'v', { id: 'n', date: '2026-02-06', amount: 30000 }), savingDone: '2026-01-31' }
-    expect(savingDue(paid, '2026-02-27')).toBeNull()
-    expect(savingDue(paid, '2026-02-28')).toMatchObject({ date: '2026-02-28' })
-    expect(savingDue(setSaving(s, 30000, undefined, '2026-01-10'), '2026-01-31')).toBeNull()
+  const plan: Transfer[] = [{ id: 'l', to: 'b', amount: 10000 }, { id: 'c', to: 'v', amount: 20000 }, { id: 'n', amount: 500 }]
+  const withB = { ...s, accounts: [...s.accounts, { id: 'b', name: 'Livret A', color: 1 }] }
+  it('liste les virements à chaque paie, jamais pour le passé', () => {
+    const t = setPlan(withB, plan, 'a', '2026-01-10')
+    expect(planDue(t, '2026-01-30')).toBeNull()
+    const due = planDue(t, '2026-02-06')!
+    expect(due.date).toBe('2026-01-31')
+    expect(due.items.map((i) => [i.id, i.amount, i.done])).toEqual([['l', 10000, false], ['c', 20000, false]])
+    // Modifier le plan ensuite ne fait pas oublier la paie en cours.
+    expect(planDue(setPlan(t, plan, 'a', '2026-02-06'), '2026-02-06')!.items).toHaveLength(2)
+    const done = { ...t, planDone: '2026-01-31' }
+    expect(planDue(done, '2026-02-27')).toBeNull()
+    expect(planDue(done, '2026-02-28')!.date).toBe('2026-02-28')
   })
-  it('ne dépasse pas l’objectif et oublie une cagnotte supprimée', () => {
-    const t = setSaving({ ...s, pots: [pot({ goal: 45000 })] }, 30000, 'v', '2026-01-10')
-    expect(savingDue(t, '2026-01-31')!.amount).toBe(15000)
-    expect(savingDue({ ...t, pots: [pot({ goal: 30000 })] }, '2026-01-31')).toBeNull()
-    expect(deletePot(t, 'v')).toMatchObject({ pots: [], savingPot: undefined })
+  it('cocher remplit la cagnotte, décocher la remet comme avant', () => {
+    const t = setPlan(withB, plan, 'a', '2026-01-10')
+    const due = planDue(t, '2026-01-31')!
+    const on = due.items.reduce((x, i) => togglePlanItem(x, due.date, i, '2026-01-31'), t)
+    expect(planDue(on, '2026-01-31')!.items.every((i) => i.done)).toBe(true)
+    expect(on.pots[0]!.moves.map((m) => m.amount)).toEqual([30000, 20000])
+    expect(on.checkIns).toEqual(t.checkIns)
+    const off = togglePlanItem(on, due.date, planDue(on, '2026-01-31')!.items[1]!, '2026-01-31')
+    expect(off.pots).toEqual(t.pots)
+    // Les coches d'une paie ne valent pas pour la suivante.
+    expect(planDue(on, '2026-02-28')!.items.some((i) => i.done)).toBe(false)
   })
-  it('se sauvegarde, et accepte les anciennes sauvegardes', () => {
-    const t = setSaving(s, 30000, 'v', '2026-01-10')
-    expect(parseBackup(JSON.parse(JSON.stringify(t)))).toEqual(t)
+  it('ne dépasse pas l’objectif, même une fois coché', () => {
+    const t = setPlan({ ...withB, pots: [pot({ goal: 45000 })] }, plan, 'a', '2026-01-10')
+    const item = planDue(t, '2026-01-31')!.items[1]!
+    expect(item.amount).toBe(15000)
+    expect(planDue(togglePlanItem(t, '2026-01-31', item, '2026-01-31'), '2026-01-31')!.items[1]).toMatchObject({ amount: 15000, done: true })
+  })
+  it('garde le montant prévu si la destination disparaît', () => {
+    const t = setPlan(withB, plan, 'a', '2026-01-10')
+    expect(deletePot(t, 'v').plan![1]).toEqual({ id: 'c', to: undefined, amount: 20000 })
+    expect(deleteAccount(t, 'b').plan![0]).toEqual({ id: 'l', to: undefined, amount: 10000 })
+  })
+  it('devine le compte courant', () => {
+    const acc = [{ id: 'l', name: 'Livret A', color: 0 }, { id: 'c', name: 'Compte courant', color: 1 }]
+    expect(mainAccount(state({ accounts: acc }))!.id).toBe('c')
+    expect(mainAccount(state({ accounts: acc, mainAccount: 'l' }))!.id).toBe('l')
+  })
+  it('reprend l’ancienne épargne et les anciennes sauvegardes', () => {
     const { pots: _, ...old } = s
-    expect(parseBackup(old).pots).toEqual([])
-    expect(parseBackup({ ...t, savingPot: 'inconnue' }).savingPot).toBeUndefined()
+    expect(parseBackup(old)).toMatchObject({ pots: [], plan: undefined })
+    expect(parseBackup({ ...s, savingGoal: 30000, savingPot: 'v', savingDone: '2026-01-09' })).toMatchObject({ plan: [{ to: 'v', amount: 30000 }], planDone: '2026-01-09' })
+    expect(parseBackup({ ...s, savingGoal: 30000 }).plan).toEqual([{ id: 'epargne', to: undefined, amount: 30000 }])
+    expect(parseBackup({ ...s, savingGoal: 0 }).plan).toEqual([])
+    expect(parseBackup({ ...s, plan: [{ id: 'x', to: 'inconnu', amount: 5 }] }).plan![0]!.to).toBeUndefined()
   })
 })
 
@@ -193,7 +220,7 @@ describe('montants et sauvegardes', () => {
   it('aller-retour, et refus des fichiers abîmés', () => {
     const s = state({ checkIns: [{ date: '2026-03-01', balances: { a: 1 } }], recurring: [rec({})], oneOffs: [{ id: 'o', name: 'Papy', icon: '🎁', amount: 5000, date: '2026-03-02' }] })
     expect(parseBackup(JSON.parse(JSON.stringify(s)))).toEqual(s)
-    const more = { ...s, savingGoal: 30000, lastExport: '2026-03-02' }
+    const more: State = { ...s, plan: [{ id: 'p', to: 'a', amount: 30000 }], mainAccount: 'a', planDone: '2026-03-01', planChecked: { date: '2026-03-31', ids: ['p'] }, lastExport: '2026-03-02' }
     expect(parseBackup(JSON.parse(JSON.stringify(more)))).toEqual(more)
     for (const bad of [null, {}, { ...s, version: 2 }, { ...s, recurring: [{ ...rec({}), rule: { unit: 'month', every: 0 } }] }, { ...s, checkIns: [{ date: 'x', balances: {} }] }])
       expect(() => parseBackup(bad)).toThrow()

@@ -1,15 +1,16 @@
-import { ArrowRight, Download, Settings2 } from 'lucide-react'
+import { ArrowRight, ChevronDown, Download, Settings2 } from 'lucide-react'
 import type { OpenSheet, Tab } from '../App'
 import { BalanceChart } from '../Chart'
 import { useExport } from '../backup'
-import { backupDue, checkInDue, dailySpending, entries, forecast, monthlyBudget, movePot, periodChange, periods, savingDue, total } from '../lib/budget'
+import { backupDue, checkInDue, dailySpending, entries, forecast, findTarget, monthlyBudget, periodChange, periods, targetName, total } from '../lib/budget'
 import { addDays, monthIndex, monthName, relativeDay, shortDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
-import { amountClass, Button, Card, Icon, Row, Title } from '../ui'
+import { PlanTodo } from './PlanTodo'
+import { amountClass, Card, Icon, Row, Title } from '../ui'
 
 export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
-  const { state, today, update } = useStore()
+  const { state, today } = useStore()
   const last = state.checkIns.at(-1)
   const due = checkInDue(state, today)
   const period = periods(state).at(-1)
@@ -17,7 +18,6 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
   const f = forecast(state, today)
   const budget = monthlyBudget(state)
   const daily = dailySpending(state)
-  const saving = savingDue(state, today)
   const doExport = useExport()
   const soon = entries(state, today, addDays(today, 30)).slice(0, 5)
 
@@ -54,28 +54,7 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
         )}
       </section>
 
-      {saving && (
-        <Card>
-          <div className="flex items-center gap-3">
-            <Icon>{saving.pot.icon}</Icon>
-            <p className="min-w-0 flex-1">
-              <span className="block font-semibold">Mets {euros(saving.amount)} dans {saving.pot.name}</span>
-              <span className="block text-[0.9375rem] text-muted">Ta paie du {shortDay(saving.date)} est tombée.</span>
-            </p>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Button kind="soft" className="px-2" onClick={() => update((s) => ({ ...s, savingDone: saving.date }))}>Passer</Button>
-            <Button
-              className="px-2"
-              onClick={() =>
-                update((s) => ({ ...movePot(s, saving.pot.id, { id: crypto.randomUUID(), date: today, amount: saving.amount }), savingDone: saving.date }))
-              }
-            >
-              Verser
-            </Button>
-          </div>
-        </Card>
-      )}
+      <PlanTodo />
 
       {backupDue(state, today) && (
         <Card className="flex items-center gap-4">
@@ -90,27 +69,41 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
       )}
 
       {budget.income > 0 &&
-        (state.savingGoal === undefined ? (
+        (state.plan === undefined ? (
           <Card>
             <h2 className="font-semibold">Combien peux-tu dépenser ?</h2>
-            <p className="mt-1 mb-4 text-muted">Dis combien tu veux mettre de côté chaque mois, et tu sauras ce qu'il te reste pour vivre.</p>
-            <button type="button" onClick={() => open({ kind: 'budget' })} className="press min-h-12 w-full rounded-2xl bg-soft font-semibold">Choisir mon épargne</button>
+            <p className="mt-1 mb-4 text-muted">Répartis ta paie entre tes livrets, et tu sauras ce qu'il te reste pour le mois.</p>
+            <button type="button" onClick={() => open({ kind: 'plan' })} className="press min-h-12 w-full rounded-2xl bg-soft font-semibold">Faire mon plan</button>
           </Card>
         ) : (
           <Card>
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{budget.spendable >= 0 ? 'Tu peux dépenser' : 'Il te manque'}</h2>
-              <button type="button" aria-label="Modifier mon épargne" onClick={() => open({ kind: 'budget' })} className="-my-2 min-h-11 font-medium text-brand">Modifier</button>
+              <h2 className="font-semibold">{budget.spendable >= 0 ? 'Il te reste pour le mois' : 'Il te manque'}</h2>
+              <button type="button" aria-label="Modifier mon plan" onClick={() => open({ kind: 'plan' })} className="-my-2 min-h-11 font-medium text-brand">Modifier</button>
             </div>
-            <p className="mt-1">
-              <span className="num text-3xl font-bold tracking-tight">{eurosRound(Math.abs(budget.spendable))}</span> <span className="text-muted">par mois</span>
-            </p>
+            <p className="num mt-1 text-3xl font-bold tracking-tight">{eurosRound(Math.abs(budget.spendable))}</p>
             <p className="mt-1 text-[0.9375rem] text-muted">
               {budget.spendable >= 0
-                ? `Soit ${eurosRound(budget.perWeek)} par semaine, en mettant ${eurosRound(state.savingGoal)} de côté.`
-                : `Tes rentrées ne couvrent pas tes dépenses fixes et ${eurosRound(state.savingGoal)} d'épargne.`}
+                ? `Soit ${eurosRound(budget.perWeek)} par semaine.`
+                : 'Tes rentrées ne couvrent pas tes dépenses fixes et tes virements prévus.'}
               {daily !== null && budget.spendable >= 0 && ` Ces derniers mois, tu étais à environ ${eurosRound((daily * 365.25) / 12)} par mois.`}
             </p>
+            <details className="group mt-1">
+              <summary className="flex min-h-11 items-center justify-between font-medium text-brand">
+                Voir le détail
+                <ChevronDown size={20} aria-hidden className="transition-transform group-open:rotate-180" />
+              </summary>
+              <dl className="space-y-2">
+                <div className="flex justify-between gap-3"><dt>Rentrées</dt><dd className="num font-semibold text-in">{signed(budget.income, eurosRound)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Dépenses fixes</dt><dd className="num font-semibold">{signed(-budget.fixed, eurosRound)}</dd></div>
+                {state.plan.map((t) => (
+                  <div key={t.id} className="flex justify-between gap-3">
+                    <dt className="truncate">{t.to ? `Vers ${targetName(findTarget(state, t.to))}` : 'De côté'}</dt>
+                    <dd className="num shrink-0 font-semibold">{signed(-t.amount, eurosRound)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           </Card>
         ))}
 

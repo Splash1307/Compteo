@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { addAccount, deleteAccount, type Account } from '../lib/budget'
+import { addAccount, deleteAccount, untarget, type Account } from '../lib/budget'
 import { shortDay } from '../lib/dates'
 import { parseAmount } from '../lib/money'
 import { useStore } from '../store'
@@ -68,7 +68,10 @@ export function AccountForm({ item, onClose }: { item?: Account; onClose: () => 
               <Button
                 kind="soft"
                 onClick={() => {
-                  update((s) => ({ ...s, accounts: s.accounts.map((a) => (a.id === item.id ? { ...a, closed: a.closed ? undefined : true } : a)) }))
+                  update((s) => {
+                    const next = { ...s, accounts: s.accounts.map((a) => (a.id === item.id ? { ...a, closed: a.closed ? undefined : true as const } : a)) }
+                    return item.closed ? next : untarget(next, item.id)
+                  })
                   onClose()
                 }}
               >

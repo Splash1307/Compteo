@@ -1,10 +1,10 @@
 import { CalendarClock, House, Plus, ReceiptText, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { AccountForm } from './forms/AccountForm'
-import { BudgetForm } from './forms/BudgetForm'
 import { AddMenu } from './forms/AddMenu'
 import { CheckInForm } from './forms/CheckInForm'
 import { OneOffForm } from './forms/OneOffForm'
+import { PlanForm } from './forms/PlanForm'
 import { PotForm } from './forms/PotForm'
 import { PotSheet } from './forms/PotSheet'
 import { RecurringForm } from './forms/RecurringForm'
@@ -20,7 +20,7 @@ import { useStore } from './store'
 export type SheetState =
   | { kind: 'add' }
   | { kind: 'settings' }
-  | { kind: 'budget' }
+  | { kind: 'plan' }
   | { kind: 'pot'; id: string }
   | { kind: 'potForm'; item?: Pot }
   | { kind: 'checkIn'; date?: string }
@@ -97,7 +97,7 @@ export function App() {
 
       {sheet?.kind === 'add' && <AddMenu open={setSheet} onClose={close} />}
       {sheet?.kind === 'settings' && <Settings onClose={close} />}
-      {sheet?.kind === 'budget' && <BudgetForm onClose={close} />}
+      {sheet?.kind === 'plan' && <PlanForm onClose={close} />}
       {sheet?.kind === 'pot' && <PotSheet id={sheet.id} open={setSheet} onClose={close} />}
       {sheet?.kind === 'potForm' && <PotForm item={sheet.item} onClose={close} />}
       {sheet?.kind === 'checkIn' && <CheckInForm originalDate={sheet.date} onClose={close} />}
