@@ -5,7 +5,7 @@ import { eurosRound, euros, parseAmount, toInput } from '../lib/money'
 import { useStore } from '../store'
 import { AmountInput, Button, ConfirmButton, Field, Segmented, Sheet } from '../ui'
 import { guessIcon } from '../lib/icons'
-import { dateError, DatesField, type DateDraft } from './DatesField'
+import { dateError, DatesField, initialPricing } from './DatesField'
 import { IconPicker } from './icons'
 
 const presets: { id: string; label: string; rule: Rule }[] = [
@@ -26,25 +26,32 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
   const [every, setEvery] = useState(String(item?.rule.every ?? 4))
   const [unit, setUnit] = useState<'day' | 'week' | 'month'>(item && item.rule.unit !== 'dates' ? item.rule.unit : 'week')
   const [start, setStart] = useState(item?.start ?? today)
-  const [dates, setDates] = useState<DateDraft[]>(() =>
-    item?.dates
-      ? [...item.dates].sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ id: crypto.randomUUID(), date: d.date, amount: d.amount === undefined ? '' : toInput(Math.abs(d.amount)) }))
-      : [{ id: crypto.randomUUID(), date: today, amount: '' }],
+  const [firstDates] = useState(() =>
+    initialPricing(
+      item?.dates
+        ? [...item.dates].sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ id: crypto.randomUUID(), date: d.date, amount: d.amount === undefined ? '' : toInput(Math.abs(d.amount)) }))
+        : [{ id: crypto.randomUUID(), date: today, amount: '' }],
+      amount,
+    ),
   )
+  const [dates, setDates] = useState(firstDates.rows)
+  const [pricing, setPricing] = useState(firstDates.pricing)
   const [picked, setPicked] = useState(item?.icon)
   const [rewrite, setRewrite] = useState<'now' | 'all'>('now')
   const [tried, setTried] = useState(false)
 
   const icon = picked ?? guessIcon(name, income)
-  const cents = parseAmount(amount)
-  const amountOk = cents !== null && cents > 0
   const n = Number(every)
   const everyOk = preset !== 'custom' || (Number.isInteger(n) && n >= 1 && n <= 365)
   const found = presets.find((p) => p.id === preset)
   const keepEnd = unit === 'month' && item?.rule.unit === 'month' ? item.rule : undefined
   const rule: Rule = found?.rule ?? { unit, every: n, lastDay: keepEnd?.lastDay, workday: keepEnd?.workday }
   const isDates = rule.unit === 'dates'
-  const valid = name.trim() && amountOk && everyOk && (isDates ? dates.length > 0 && !dates.some((d) => dateError(d, dates)) : start)
+  // Toutes les dates ont un prix : inutile d'en réclamer un de plus.
+  const varied = isDates && (pricing === 'varied' || (!amount.trim() && dates.length > 0 && dates.every((d) => d.amount.trim())))
+  const cents = parseAmount(varied ? (dates[0]?.amount ?? '') : amount)
+  const amountOk = cents !== null && cents > 0
+  const valid = name.trim() && amountOk && everyOk && (isDates ? dates.length > 0 && !dates.some((d) => dateError(d, dates, varied ? 'varied' : 'fixed')) : start)
   const sign = income ? 1 : -1
   const parsedDates: DatedAmount[] = dates.map((d) => ({ date: d.date, amount: d.amount.trim() ? sign * parseAmount(d.amount)! : undefined }))
 
@@ -56,7 +63,7 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
   const next = draft && nextOccurrence({ ...draft, to: undefined }, today)
   const coming = draft && isDates ? occurrences(draft, today, '9999-12-31') : []
   const changesPast =
-    item && draft && hasPast(item, today) && (draft.amount !== item.amount || !sameRule(draft.rule, item.rule) || (!isDates && draft.start !== item.start))
+    item && draft && hasPast(item, today) && ((!varied && draft.amount !== item.amount) || !sameRule(draft.rule, item.rule) || (!isDates && draft.start !== item.start))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -75,9 +82,9 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
         <Field label="Intitulé" error={tried && !name.trim() && 'Donne un intitulé.'}>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={income ? 'Salaire' : 'Spotify'} maxLength={60} />
         </Field>
-        <Field label="Montant à chaque fois" error={tried && !amountOk && 'Entre un montant, par exemple 50 ou 12,99.'}>
+        {!isDates && <Field label="Montant à chaque fois" error={tried && !amountOk && 'Entre un montant, par exemple 50 ou 12,99.'}>
           <AmountInput value={amount} onValue={setAmount} placeholder="0" />
-        </Field>
+        </Field>}
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-muted">Rythme</p>
@@ -109,7 +116,7 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
             </Field>
           </div>
         )}
-        {isDates ? <DatesField rows={dates} onChange={setDates} tried={tried} today={today} defaultAmount={amountOk ? amount : ''} /> : <Field
+        {isDates ? <DatesField rows={dates} onChange={setDates} tried={tried} today={today} pricing={pricing} onPricing={setPricing} price={amount} onPrice={setAmount} /> : <Field
           label={rule.lastDay ? 'À partir du' : 'Première échéance'}
           hint={rule.workday ? 'Compté le dernier jour du lundi au vendredi, hors jours fériés.' : rule.lastDay ? 'Compté le tout dernier jour, même un week-end.' : 'La prochaine suffit. Les suivantes sont calculées à partir de cette date.'}
           error={tried && !start && 'Choisis une date.'}
