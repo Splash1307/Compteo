@@ -16,7 +16,7 @@ export function PlanTodo() {
     <Card>
       <h2 className="font-semibold">Ta paie est tombée, fais tes virements</h2>
       <p className="text-[0.9375rem] text-muted">
-        Paie du {shortDay(due.date)}{from && `, depuis ${from.name}`}. Coche ce qui est fait.
+        Paie du {shortDay(due.date)}{from && `, depuis ${from.name}`}. Fais-les dans ton appli bancaire, puis coche-les ici.
       </p>
       <ul className="mt-2 divide-y divide-line">
         {due.items.map((i) => (

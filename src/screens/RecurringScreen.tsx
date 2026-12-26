@@ -1,10 +1,19 @@
 import { Plus } from 'lucide-react'
 import type { OpenSheet } from '../App'
-import { describeRule, monthly, nextOccurrence, yearly, type Recurring } from '../lib/budget'
+import { describeRule, findTarget, monthly, monthlyBudget, nextOccurrence, targetName, yearly, type Recurring } from '../lib/budget'
 import { relativeDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
 import { amountClass, Button, Card, Empty, Icon, Row, Title } from '../ui'
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-3 ${strong ? 'border-t border-line pt-2 font-semibold' : ''}`}>
+      <dt>{label}</dt>
+      <dd className="num shrink-0 font-semibold">{value}</dd>
+    </div>
+  )
+}
 
 export function RecurringScreen({ open }: { open: OpenSheet }) {
   const { state, today } = useStore()
@@ -13,6 +22,8 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
   const stopped = list.filter((r) => r.to)
   const out = live.filter((r) => r.amount < 0)
   const income = live.filter((r) => r.amount > 0)
+  const plan = state.plan ?? []
+  const b = monthlyBudget(state)
   const perMonth = (l: Recurring[]) => l.reduce((a, r) => a + monthly(r), 0)
 
   const group = (title: string, items: Recurring[]) =>
@@ -66,13 +77,40 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
           <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-perMonth(out) * 12)} par an.</p>
           {income.length > 0 && (
             <dl className="mt-4 space-y-2 border-t border-line pt-4">
-              <div className="flex justify-between"><dt>Rentrées par mois</dt><dd className="num font-semibold text-in">{signed(perMonth(income), eurosRound)}</dd></div>
-              <div className="flex justify-between"><dt>Reste pour vivre et épargner</dt><dd className="num font-semibold">{eurosRound(perMonth(live))}</dd></div>
+              <Line label="Rentrées" value={signed(b.income, eurosRound)} />
+              <Line label="Dépenses fixes" value={signed(-b.fixed, eurosRound)} />
+              <Line strong label={b.saving > 0 ? 'Après les dépenses fixes' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed)} />
+              {b.saving > 0 && (
+                <>
+                  <Line label="Épargne" value={signed(-b.saving, eurosRound)} />
+                  <Line strong label="Il te reste pour le mois" value={eurosRound(b.spendable)} />
+                </>
+              )}
             </dl>
           )}
         </Card>
       )}
       {group('Dépenses', out)}
+      {plan.length > 0 && (
+        <Card>
+          <h2 className="mb-1 font-semibold">Épargne</h2>
+          <ul className="divide-y divide-line">
+            {plan.map((t) => {
+              const target = findTarget(state, t.to)
+              return (
+                <Row
+                  key={t.id}
+                  onClick={() => open({ kind: 'plan' })}
+                  icon={<Icon>{target?.kind === 'pot' ? target.pot.icon : target ? '🏦' : '🐷'}</Icon>}
+                  title={targetName(target)}
+                  detail="Chaque mois"
+                  value={signed(-t.amount)}
+                />
+              )
+            })}
+          </ul>
+        </Card>
+      )}
       {group('Rentrées', income)}
       {group('Arrêtés', stopped)}
     </>

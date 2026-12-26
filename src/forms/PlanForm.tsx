@@ -34,6 +34,7 @@ export function PlanForm({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Mon plan du mois" onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-5">
+        <p className="text-muted">Ce plan se répète chaque mois. Tu peux le changer quand tu veux.</p>
         {accounts.length > 1 && (
           <Field label="Mon compte courant" hint="Ta paie y arrive, et tout part de là.">
             <select
