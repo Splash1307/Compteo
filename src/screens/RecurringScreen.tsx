@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import type { OpenSheet } from '../App'
-import { describeRule, findTarget, monthly, monthlyBudget, nextOccurrence, targetName, yearly, type Recurring } from '../lib/budget'
-import { relativeDay } from '../lib/dates'
+import { amountOn, describeRule, findTarget, monthly, monthlyBudget, nextOccurrence, occurrences, targetName, totalBetween, type Recurring } from '../lib/budget'
+import { addDays, monthIndex, monthName, relativeDay } from '../lib/dates'
 import { euros, eurosRound, signed } from '../lib/money'
 import { useStore } from '../store'
 import { amountClass, Button, Card, Empty, Icon, Row, Title } from '../ui'
@@ -17,13 +17,14 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 export function RecurringScreen({ open }: { open: OpenSheet }) {
   const { state, today } = useStore()
+  const nextYear = (r: Recurring) => (r.rule.unit === 'dates' ? totalBetween(r, today, addDays(today, 365)) : monthly(r) * 12)
   const list = state.recurring.filter((r) => !r.replaced)
-  const live = list.filter((r) => !r.to).sort((a, b) => Math.abs(yearly(b)) - Math.abs(yearly(a)))
+  const live = list.filter((r) => !r.to).sort((x, y) => Math.abs(nextYear(y)) - Math.abs(nextYear(x)))
   const stopped = list.filter((r) => r.to)
   const out = live.filter((r) => r.amount < 0)
   const income = live.filter((r) => r.amount > 0)
   const plan = state.plan ?? []
-  const b = monthlyBudget(state)
+  const b = monthlyBudget(state, today)
   const perMonth = (l: Recurring[]) => l.reduce((a, r) => a + monthly(r), 0)
 
   const group = (title: string, items: Recurring[]) =>
@@ -33,6 +34,7 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
         <ul className="divide-y divide-line">
           {items.map((r) => {
             const next = nextOccurrence(r, today)
+            const left = r.rule.unit === 'dates' ? occurrences(r, today, '9999-12-31').length : 0
             const everyMonth = r.rule.unit === 'month' && r.rule.every === 1
             return (
               <Row
@@ -42,12 +44,12 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
                 title={r.name}
                 detail={
                   <>
-                    <span className="block">{describeRule(r.rule, r.start)}</span>
-                    {next ? <span className="block">Prochain : {relativeDay(next, today)}</span> : <span className="block">Arrêté</span>}
+                    <span className="block">{left > 0 ? `${left} date${left > 1 ? 's' : ''} à venir` : describeRule(r.rule, r.start)}</span>
+                    {next ? <span className="block">Prochain : {relativeDay(next, today)}</span> : <span className="block">{r.to ? 'Arrêté' : 'Aucune date à venir'}</span>}
                   </>
                 }
-                value={<span className={amountClass(r.amount)}>{signed(r.amount)}</span>}
-                sub={!everyMonth && `≈ ${euros(Math.abs(Math.round(monthly(r))))}/mois`}
+                value={<span className={amountClass(r.amount)}>{signed(next ? amountOn(r, next) : r.amount)}</span>}
+                sub={!everyMonth && r.rule.unit !== 'dates' && `≈ ${euros(Math.abs(Math.round(monthly(r))))}/mois`}
               />
             )
           })}
@@ -74,12 +76,13 @@ export function RecurringScreen({ open }: { open: OpenSheet }) {
         <Card>
           <p className="text-muted">Tes dépenses fixes</p>
           <p className="mt-1"><span className="num text-3xl font-bold tracking-tight">{eurosRound(-perMonth(out))}</span> <span className="text-muted">par mois</span></p>
-          <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-perMonth(out) * 12)} par an.</p>
+          <p className="mt-1 text-[0.9375rem] text-muted">Soit {eurosRound(-out.reduce((a, r) => a + nextYear(r), 0))} par an{out.some((r) => r.rule.unit === 'dates') && ', dates précises comprises'}.</p>
           {income.length > 0 && (
             <dl className="mt-4 space-y-2 border-t border-line pt-4">
               <Line label="Rentrées" value={signed(b.income, eurosRound)} />
               <Line label="Dépenses fixes" value={signed(-b.fixed, eurosRound)} />
-              <Line strong label={b.saving > 0 ? 'Après les dépenses fixes' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed)} />
+              {b.dated !== 0 && <Line label={`En ${monthName(monthIndex(today))} seulement`} value={signed(b.dated, eurosRound)} />}
+              <Line strong label={b.saving > 0 ? 'Après les dépenses fixes' : 'Il te reste pour le mois'} value={eurosRound(b.income - b.fixed + b.dated)} />
               {b.saving > 0 && (
                 <>
                   <Line label="Épargne" value={signed(-b.saving, eurosRound)} />

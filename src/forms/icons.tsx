@@ -6,7 +6,7 @@ import { BrandLogo, Button, ImageLogo } from '../ui'
 
 const names: Record<string, string> = {
   '🧾': 'Facture', '💰': 'Argent', '💼': 'Travail', '🎁': 'Cadeau', '🎧': 'Musique', '☁️': 'Cloud', '🎬': 'Vidéo', '🏋️': 'Sport',
-  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage', '🏖️': 'Vacances', '⛷️': 'Ski', '🐷': 'Épargne',
+  '🏠': 'Logement', '📱': 'Téléphone', '🛜': 'Internet', '💡': 'Énergie', '🚗': 'Voiture', '🚆': 'Transports', '✈️': 'Voyage', '🏨': 'Hôtel', '🏖️': 'Vacances', '⛷️': 'Ski', '🐷': 'Épargne',
   '🛡️': 'Assurance', '🎮': 'Jeux', '🍽️': 'Repas', '🛍️': 'Achats', '🏥': 'Santé', '🐾': 'Animaux', '📚': 'Études', '🏦': 'Banque', '❤️': 'Don',
   '🎿': 'Skis', '🏂': 'Snowboard', '🏔️': 'Montagne', '❄️': 'Neige', '🏕️': 'Camping', '🗺️': 'Road trip', '🎡': "Parc d'attractions",
   '🎉': 'Fête', '🎤': 'Concert', '⚽': 'Foot', '💻': 'Ordinateur', '🏍️': 'Moto', '🚲': 'Vélo', '👟': 'Baskets', '⌚': 'Montre', '🛋️': 'Meubles',

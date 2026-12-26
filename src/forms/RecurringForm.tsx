@@ -1,18 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { hasPast, monthly, nextOccurrence, updateRecurring, yearly, type Recurring, type Rule } from '../lib/budget'
+import { hasPast, monthly, nextOccurrence, occurrences, totalBetween, updateRecurring, type DatedAmount, yearly, type Recurring, type Rule } from '../lib/budget'
 import { addDays, relativeDay } from '../lib/dates'
 import { eurosRound, euros, parseAmount, toInput } from '../lib/money'
 import { useStore } from '../store'
 import { AmountInput, Button, ConfirmButton, Field, Segmented, Sheet } from '../ui'
 import { guessIcon } from '../lib/icons'
+import { dateError, DatesField, type DateDraft } from './DatesField'
 import { IconPicker } from './icons'
 
 const presets: { id: string; label: string; rule: Rule }[] = [
   { id: 'month', label: 'Chaque mois', rule: { unit: 'month', every: 1 } },
   { id: 'end', label: 'Dernier jour du mois', rule: { unit: 'month', every: 1, lastDay: true } },
   { id: 'workEnd', label: 'Dernier jour ouvré', rule: { unit: 'month', every: 1, lastDay: true, workday: true } },
-  { id: '4w', label: 'Toutes les 4 semaines', rule: { unit: 'week', every: 4 } },
   { id: 'year', label: 'Chaque année', rule: { unit: 'month', every: 12 } },
+  { id: 'dates', label: 'Dates précises', rule: { unit: 'dates', every: 1 } },
 ]
 const sameRule = (a: Rule, b: Rule) => a.unit === b.unit && a.every === b.every && !a.lastDay === !b.lastDay && !a.workday === !b.workday
 
@@ -22,9 +23,14 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
   const [name, setName] = useState(item?.name ?? '')
   const [amount, setAmount] = useState(item ? toInput(Math.abs(item.amount)) : '')
   const [preset, setPreset] = useState(item ? (presets.find((p) => sameRule(p.rule, item.rule))?.id ?? 'custom') : 'month')
-  const [every, setEvery] = useState(String(item?.rule.every ?? 2))
-  const [unit, setUnit] = useState<Rule['unit']>(item?.rule.unit ?? 'week')
+  const [every, setEvery] = useState(String(item?.rule.every ?? 4))
+  const [unit, setUnit] = useState<'day' | 'week' | 'month'>(item && item.rule.unit !== 'dates' ? item.rule.unit : 'week')
   const [start, setStart] = useState(item?.start ?? today)
+  const [dates, setDates] = useState<DateDraft[]>(() =>
+    item?.dates
+      ? [...item.dates].sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ id: crypto.randomUUID(), date: d.date, amount: d.amount === undefined ? '' : toInput(Math.abs(d.amount)) }))
+      : [{ id: crypto.randomUUID(), date: today, amount: '' }],
+  )
   const [picked, setPicked] = useState(item?.icon)
   const [rewrite, setRewrite] = useState<'now' | 'all'>('now')
   const [tried, setTried] = useState(false)
@@ -37,14 +43,20 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
   const found = presets.find((p) => p.id === preset)
   const keepEnd = unit === 'month' && item?.rule.unit === 'month' ? item.rule : undefined
   const rule: Rule = found?.rule ?? { unit, every: n, lastDay: keepEnd?.lastDay, workday: keepEnd?.workday }
-  const valid = name.trim() && amountOk && everyOk && start
+  const isDates = rule.unit === 'dates'
+  const valid = name.trim() && amountOk && everyOk && (isDates ? dates.length > 0 && !dates.some((d) => dateError(d, dates)) : start)
+  const sign = income ? 1 : -1
+  const parsedDates: DatedAmount[] = dates.map((d) => ({ date: d.date, amount: d.amount.trim() ? sign * parseAmount(d.amount)! : undefined }))
 
   const draft: Recurring | null = valid
-    ? { ...item, id: item?.id ?? crypto.randomUUID(), name: name.trim(), icon, amount: income ? cents : -cents, rule, start }
+    ? { ...item, id: item?.id ?? crypto.randomUUID(), name: name.trim(), icon, amount: income ? cents : -cents, rule,
+        start: isDates ? parsedDates.map((d) => d.date).sort()[0]! : start,
+        dates: isDates ? parsedDates : undefined }
     : null
   const next = draft && nextOccurrence({ ...draft, to: undefined }, today)
+  const coming = draft && isDates ? occurrences(draft, today, '9999-12-31') : []
   const changesPast =
-    item && draft && hasPast(item, today) && (draft.amount !== item.amount || draft.start !== item.start || !sameRule(draft.rule, item.rule))
+    item && draft && hasPast(item, today) && (draft.amount !== item.amount || !sameRule(draft.rule, item.rule) || (!isDates && draft.start !== item.start))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -89,7 +101,7 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
               <input className="num field text-center" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, ''))} />
             </Field>
             <Field label="Unité">
-              <select className="field" value={unit} onChange={(e) => setUnit(e.target.value as Rule['unit'])}>
+              <select className="field" value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)}>
                 <option value="day">jours</option>
                 <option value="week">semaines</option>
                 <option value="month">mois</option>
@@ -97,20 +109,21 @@ export function RecurringForm({ item, onClose }: { item?: Recurring; onClose: ()
             </Field>
           </div>
         )}
-        <Field
+        {isDates ? <DatesField rows={dates} onChange={setDates} tried={tried} today={today} defaultAmount={amountOk ? amount : ''} /> : <Field
           label={rule.lastDay ? 'À partir du' : 'Première échéance'}
           hint={rule.workday ? 'Compté le dernier jour du lundi au vendredi, hors jours fériés.' : rule.lastDay ? 'Compté le tout dernier jour, même un week-end.' : 'La prochaine suffit. Les suivantes sont calculées à partir de cette date.'}
           error={tried && !start && 'Choisis une date.'}
         >
           <input type="date" className="field" value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
+        </Field>}
         <IconPicker value={icon} onChange={setPicked} />
 
         {draft && (
           <p className="rounded-2xl bg-soft p-4 text-[0.9375rem]">
             {next && <>Prochaine échéance : <strong className="font-semibold">{relativeDay(next, today)}</strong><br /></>}
+            {isDates ? <>{coming.length} date{coming.length > 1 && 's'} à venir, <strong className="num font-semibold">{euros(Math.abs(totalBetween(draft, today, '9999-12-31')))}</strong> en tout. Chaque montant compte le mois où il tombe.</> : <>
             Environ <strong className="num font-semibold">{euros(Math.round(Math.abs(monthly(draft))))}</strong> par mois, soit{' '}
-            <strong className="num font-semibold">{eurosRound(Math.abs(yearly(draft)))}</strong> par an.
+            <strong className="num font-semibold">{eurosRound(Math.abs(yearly(draft)))}</strong> par an.</>}
           </p>
         )}
         {changesPast && (

@@ -7,7 +7,7 @@ it('reconnaît les marques sans se tromper', () => {
     ['Spotify', 'brand:spotify'], ['abonnement spotify famille', 'brand:spotify'], ['Apple Music', 'brand:applemusic'], ['Apple', 'brand:apple'],
     ['iCloud+', 'brand:icloud'], ['Google One', 'brand:google'], ['YouTube Premium', 'brand:youtube'], ['PS Plus', 'brand:playstation'],
     ['Uber Eats', 'brand:ubereats'], ['Forfait Orange', 'brand:orange'], ['Claude Pro', 'brand:claude'],
-    ['Cadeau Claude', '🎁'], ['Salle de sport', '🏋️'], ['Basic-Fit', '🏋️'], ['Disney+', '🎬'], ['Pineapple', '☁️'], ['Vacances au ski', '⛷️'], ['Snowboard', '⛷️'], ['Whisky', '🧾'], ['Vacances', '✈️'], ['Truc', '🧾'],
+    ['Cadeau Claude', '🎁'], ['Salle de sport', '🏋️'], ['Basic-Fit', '🏋️'], ['Disney+', '🎬'], ['Pineapple', '☁️'], ['Vacances au ski', '⛷️'], ['Snowboard', '⛷️'], ['Whisky', '🧾'], ['Vacances', '✈️'], ['Hôtel', '🏨'], ['hotel formation', '🏨'], ['Forfait tel', '📱'], ['Truc', '🧾'],
   ]
   expect(cases.map(([n]) => [n, guessIcon(n, false)])).toEqual(cases)
   expect(new Set(brands.map((b) => b.id)).size).toBe(brands.length)

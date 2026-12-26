@@ -152,6 +152,8 @@ export const isBrandId = (icon: string) => icon.startsWith('brand:')
 const guesses: [RegExp, string][] = [
   [/salaire|paie|paye|prime/i, '💼'],
   [/papi|papy|mamie|mamy|cadeau|anniv|no[eë]l|ch[eè]que/i, '🎁'],
+  // Avant le téléphone : « hôtel » contient « tel ».
+  [/h[oô]tel/i, '🏨'],
   [/\bski\b|\bskis\b|snow/i, '⛷️'],
   [/camping/i, '🏕️'],
   [/mariage/i, '💍'],
@@ -173,7 +175,7 @@ const guesses: [RegExp, string][] = [
   [/[eé]lec|edf|engie|gaz|eau/i, '💡'],
   [/voiture|auto|essence|carburant|parking/i, '🚗'],
   [/train|sncf|navigo|bus|m[eé]tro|transport/i, '🚆'],
-  [/avion|voyage|vacance|h[oô]tel/i, '✈️'],
+  [/avion|voyage|vacance/i, '✈️'],
   [/assur|mutuelle/i, '🛡️'],
   [/jeu|game|playstation|xbox|nintendo|steam/i, '🎮'],
   [/course|resto|repas/i, '🍽️'],

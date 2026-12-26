@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { mainAccount, monthlyBudget, setPlan, type Transfer } from '../lib/budget'
+import { monthIndex, monthName } from '../lib/dates'
 import { eurosRound, parseAmount, signed, toInput } from '../lib/money'
 import { useStore } from '../store'
 import { AmountInput, Button, Field, Sheet } from '../ui'
@@ -21,7 +22,7 @@ export function PlanForm({ onClose }: { onClose: () => void }) {
   const parsed = rows.map((r) => ({ r, cents: parseAmount(r.amount) }))
   const good = (c: number | null): c is number => c !== null && c > 0
   const plan = parsed.flatMap(({ r, cents }): Transfer[] => (good(cents) ? [{ id: r.id, to: r.to || undefined, amount: cents }] : []))
-  const b = monthlyBudget({ ...state, plan })
+  const b = monthlyBudget({ ...state, plan }, today)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -86,6 +87,9 @@ export function PlanForm({ onClose }: { onClose: () => void }) {
         <dl className="space-y-2 rounded-2xl bg-soft p-4">
           <div className="flex justify-between gap-3"><dt>Rentrées</dt><dd className="num font-semibold">{signed(b.income, eurosRound)}</dd></div>
           <div className="flex justify-between gap-3"><dt>Dépenses fixes</dt><dd className="num font-semibold">{signed(-b.fixed, eurosRound)}</dd></div>
+          {b.dated !== 0 && (
+            <div className="flex justify-between gap-3"><dt>En {monthName(monthIndex(today))} seulement</dt><dd className="num font-semibold">{signed(b.dated, eurosRound)}</dd></div>
+          )}
           <div className="flex justify-between gap-3">
             <dt>Virements{b.saving > 0 && b.income > 0 && ` (${Math.round((b.saving / b.income) * 100)} %)`}</dt>
             <dd className="num font-semibold">{signed(-b.saving, eurosRound)}</dd>

@@ -102,9 +102,9 @@ describe('budget, année et sauvegarde', () => {
         rec({ id: '3', amount: -99999, to: '2026-01-31' }), rec({ id: '4', amount: -99999, to: '2026-01-31', replaced: true }),
       ],
     })
-    const b = monthlyBudget(s)
+    const b = monthlyBudget(s, '2026-05-10')
     expect([b.income, b.fixed, b.spendable, Math.round(b.perWeek)]).toEqual([185000, 70900, 84100, 19341])
-    expect(monthlyBudget(state({ plan: [{ id: 'p', amount: 5000 }] })).spendable).toBe(-5000)
+    expect(monthlyBudget(state({ plan: [{ id: 'p', amount: 5000 }] }), '2026-05-10').spendable).toBe(-5000)
   })
   it('range décembre dans la bonne année et fait les totaux', () => {
     const at = (date: string, a: number) => ({ date, balances: { a } })
@@ -190,6 +190,31 @@ describe('cagnottes', () => {
     expect(parseBackup({ ...s, savingGoal: 30000 }).plan).toEqual([{ id: 'epargne', to: undefined, amount: 30000 }])
     expect(parseBackup({ ...s, savingGoal: 0 }).plan).toEqual([])
     expect(parseBackup({ ...s, plan: [{ id: 'x', to: 'inconnu', amount: 5 }] }).plan![0]!.to).toBeUndefined()
+  })
+})
+
+describe('dates précises', () => {
+  const hotel = rec({
+    id: 'h', name: 'Hôtel', amount: -25000, start: '2027-01-11', rule: { unit: 'dates', every: 1 },
+    dates: [{ date: '2027-03-01', amount: -30000 }, { date: '2027-01-11' }, { date: '2027-04-12' }],
+  })
+  const s = state({ recurring: [hotel, rec({ id: 'p', amount: 100000, start: '2026-01-28' })] })
+  it('liste les échéances avec leur prix', () => {
+    expect(entries(s, '2027-01-01', '2027-04-30').filter((e) => e.sourceId === 'h').map((e) => [e.date, e.amount])).toEqual([
+      ['2027-01-11', -25000], ['2027-03-01', -30000], ['2027-04-12', -25000],
+    ])
+    expect([nextOccurrence(hotel, '2027-01-12'), nextOccurrence(hotel, '2027-04-13')]).toEqual(['2027-03-01', null])
+  })
+  it('compte seulement le mois concerné', () => {
+    expect(['2027-01-20', '2027-02-20', '2027-03-20'].map((d) => monthlyBudget(s, d).spendable)).toEqual([75000, 100000, 70000])
+  })
+  it('un nouveau prix ne change pas les séjours passés', () => {
+    const t = updateRecurring(s, { ...hotel, amount: -28000 }, '2027-02-01', false, 'x')
+    expect(entries(t, '2027-01-01', '2027-04-30').filter((e) => e.sourceId === 'h').map((e) => e.amount)).toEqual([-25000, -30000, -28000])
+    expect(entries(updateRecurring(s, { ...hotel, amount: -28000 }, '2027-02-01', true, 'x'), '2027-01-01', '2027-01-31')[0]!.amount).toBe(-28000)
+  })
+  it('se sauvegarde', () => {
+    expect(parseBackup(JSON.parse(JSON.stringify(s)))).toEqual(s)
   })
 })
 

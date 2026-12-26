@@ -6,7 +6,10 @@ export type Account = { id: string; name: string; color: number; closed?: boolea
 /** Un « point » : les soldes relevés un jour donné, après les opérations de ce jour. Un seul par mois. */
 export type CheckIn = { date: Day; balances: Record<string, number> }
 
-export type Rule = { unit: 'day' | 'week' | 'month'; every: number; lastDay?: boolean; /** Avec lastDay : le dernier jour ouvré. */ workday?: boolean }
+/** `dates` : pas de rythme, les échéances sont listées une par une dans le récurrent. */
+export type Rule = { unit: 'day' | 'week' | 'month' | 'dates'; every: number; lastDay?: boolean; /** Avec lastDay : le dernier jour ouvré. */ workday?: boolean }
+
+export type DatedAmount = { date: Day; amount?: number }
 
 export type Recurring = {
   id: string
@@ -15,6 +18,8 @@ export type Recurring = {
   /** Centimes signés : négatif = dépense, positif = rentrée. */
   amount: number
   rule: Rule
+  /** Échéances du rythme `dates`, avec un montant signé si une date diffère des autres. */
+  dates?: DatedAmount[]
   /** Première échéance : c'est elle qui cale toutes les suivantes. */
   start: Day
   /** Bornes de validité incluses, posées lors d'une modification ou d'un arrêt. */
@@ -64,12 +69,16 @@ export type Entry = { key: string; sourceId: string; name: string; icon: string;
 const max = (a: Day, b?: Day) => (b && b > a ? b : a)
 const min = (a: Day, b?: Day) => (b && b < a ? b : a)
 
+type Schedule = Pick<Recurring, 'rule' | 'start' | 'from' | 'to' | 'dates'>
+
 /** Échéances comprises entre `from` et `to`, bornes incluses. */
-export function occurrences(r: Pick<Recurring, 'rule' | 'start' | 'from' | 'to'>, from: Day, to: Day): Day[] {
+export function occurrences(r: Schedule, from: Day, to: Day): Day[] {
   const lo = max(max(from, r.start), r.from)
   const hi = min(to, r.to)
   const out: Day[] = []
   if (lo > hi) return out
+  if (r.rule.unit === 'dates')
+    return (r.dates ?? []).map((d) => d.date).filter((d) => d >= lo && d <= hi).sort()
   const every = Math.max(1, r.rule.every)
 
   if (r.rule.unit === 'month') {
@@ -89,20 +98,28 @@ export function occurrences(r: Pick<Recurring, 'rule' | 'start' | 'from' | 'to'>
   return out
 }
 
-export function nextOccurrence(r: Pick<Recurring, 'rule' | 'start' | 'from' | 'to'>, ref: Day): Day | null {
+export function nextOccurrence(r: Schedule, ref: Day): Day | null {
   const base = max(max(ref, r.start), r.from)
+  if (r.rule.unit === 'dates') return occurrences(r, base, '9999-12-31')[0] ?? null
   const horizon = r.rule.every * (r.rule.unit === 'month' ? 31 : r.rule.unit === 'week' ? 7 : 1) + 31
   return occurrences(r, base, addDays(base, horizon))[0] ?? null
 }
 
-/** Équivalent annuel, en centimes signés. */
+/** Montant signé d'une échéance donnée. */
+export const amountOn = (r: Recurring, date: Day) => r.dates?.find((d) => d.date === date)?.amount ?? r.amount
+
+/** Total signé des échéances entre deux dates incluses. */
+export const totalBetween = (r: Recurring, from: Day, to: Day) => occurrences(r, from, to).reduce((a, d) => a + amountOn(r, d), 0)
+
+/** Équivalent annuel d'un rythme régulier, en centimes signés ; 0 pour des dates précises. */
 export function yearly(r: Pick<Recurring, 'amount' | 'rule'>): number {
-  const perYear = { day: 365.25, week: 365.25 / 7, month: 12 }[r.rule.unit]
+  const perYear = { dates: 0, day: 365.25, week: 365.25 / 7, month: 12 }[r.rule.unit]
   return (r.amount * perYear) / r.rule.every
 }
 export const monthly = (r: Pick<Recurring, 'amount' | 'rule'>) => yearly(r) / 12
 
 export function describeRule({ unit, every, lastDay, workday }: Rule, start: Day): string {
+  if (unit === 'dates') return 'Dates précises'
   const day = Number(start.slice(8))
   if (unit === 'month') {
     const when = lastDay ? (workday ? 'le dernier jour ouvré' : 'le dernier jour') : `le ${day === 1 ? '1er' : day}`
@@ -122,7 +139,7 @@ export function entries(s: State, from: Day, to: Day): Entry[] {
   const out: Entry[] = []
   for (const r of s.recurring)
     for (const date of occurrences(r, from, to))
-      out.push({ key: `${r.id}@${date}`, sourceId: r.id, name: r.name, icon: r.icon, amount: r.amount, date, kind: 'recurring' })
+      out.push({ key: `${r.id}@${date}`, sourceId: r.id, name: r.name, icon: r.icon, amount: amountOn(r, date), date, kind: 'recurring' })
   for (const o of s.oneOffs)
     if (o.date >= from && o.date <= to)
       out.push({ key: o.id, sourceId: o.id, name: o.name, icon: o.icon, amount: o.amount, date: o.date, kind: 'oneOff' })
@@ -133,13 +150,18 @@ export const total = (c: CheckIn) => Object.values(c.balances).reduce((a, b) => 
 const sum = (list: { amount: number }[]) => list.reduce((a, b) => a + b.amount, 0)
 
 /** Ce qui reste pour vivre chaque mois une fois les dépenses fixes et les virements prévus retirés. */
-export function monthlyBudget(s: State) {
+export function monthlyBudget(s: State, ref: Day) {
   const live = s.recurring.filter((r) => !r.to && !r.replaced).map(monthly)
+  // Les dates précises comptent le mois où elles tombent, sans être étalées. Une version remplacée compte jusqu'à son arrêt.
+  const month = monthIndex(ref)
+  const dated = s.recurring
+    .filter((r) => r.rule.unit === 'dates')
+    .reduce((a, r) => a + totalBetween(r, dayInMonth(month, 1), dayInMonth(month, 31)), 0)
   const income = live.filter((v) => v > 0).reduce((a, b) => a + b, 0)
   const fixed = 0 - live.filter((v) => v < 0).reduce((a, b) => a + b, 0)
   const saving = (s.plan ?? []).reduce((a, t) => a + t.amount, 0)
-  const spendable = income - fixed - saving
-  return { income, fixed, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
+  const spendable = income - fixed + dated - saving
+  return { income, fixed, dated, saving, spendable, perWeek: (spendable * 12 * 7) / 365.25 }
 }
 
 export function mainAccount(s: State): Account | undefined {
@@ -353,6 +375,13 @@ export const hasPast = (r: Recurring, ref: Day) => occurrences(r, r.start, addDa
 export function updateRecurring(s: State, next: Recurring, ref: Day, rewritePast: boolean, newId: string): State {
   const old = s.recurring.find((r) => r.id === next.id)
   if (!old) return s
+  if (old.rule.unit === 'dates' && next.rule.unit === 'dates') {
+    // Les dates passées gardent leur ancien prix, inscrit sur chacune.
+    const dates = next.dates?.map((d) =>
+      !rewritePast && d.date < ref && d.amount === undefined && next.amount !== old.amount ? { ...d, amount: old.amount } : d,
+    )
+    return { ...s, recurring: s.recurring.map((r) => (r.id === old.id ? { ...next, dates } : r)) }
+  }
   if (rewritePast || !hasPast(old, ref)) return { ...s, recurring: s.recurring.map((r) => (r.id === old.id ? next : r)) }
   return {
     ...s,
@@ -423,7 +452,7 @@ export function parseBackup(raw: unknown): State {
       const rule = obj(r.rule)
       const unit = rule.unit
       const every = int(rule.every)
-      if ((unit !== 'day' && unit !== 'week' && unit !== 'month') || every < 1 || every > 999) return fail()
+      if ((unit !== 'day' && unit !== 'week' && unit !== 'month' && unit !== 'dates') || every < 1 || every > 999) return fail()
       return withLogo({
         id: str(r.id),
         name: str(r.name),
@@ -431,6 +460,13 @@ export function parseBackup(raw: unknown): State {
         amount: int(r.amount),
         rule: { unit, every, lastDay: rule.lastDay === true || undefined, workday: rule.workday === true || undefined },
         start: day(r.start),
+        dates:
+          r.dates === undefined
+            ? undefined
+            : arr(r.dates).map((v): DatedAmount => {
+                const d = obj(v)
+                return { date: day(d.date), amount: d.amount === undefined ? undefined : int(d.amount) }
+              }),
         from: optDay(r.from),
         to: optDay(r.to),
         replaced: r.replaced === true || undefined,

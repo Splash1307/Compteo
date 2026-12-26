@@ -16,7 +16,7 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
   const period = periods(state).at(-1)
   const change = period && periodChange(period)
   const f = forecast(state, today)
-  const budget = monthlyBudget(state)
+  const budget = monthlyBudget(state, today)
   const daily = dailySpending(state)
   const doExport = useExport()
   const soon = entries(state, today, addDays(today, 30)).slice(0, 5)
@@ -85,7 +85,7 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
             <p className="mt-1 text-[0.9375rem] text-muted">
               {budget.spendable >= 0
                 ? `Soit ${eurosRound(budget.perWeek)} par semaine.`
-                : 'Tes rentrées ne couvrent pas tes dépenses fixes et tes virements prévus.'}
+                : 'Tes rentrées ne couvrent pas tout ce qui est prévu ce mois-ci.'}
               {daily !== null && budget.spendable >= 0 && ` Ces derniers mois, tu étais à environ ${eurosRound((daily * 365.25) / 12)} par mois.`}
             </p>
             <details className="group mt-1">
@@ -96,6 +96,9 @@ export function Home({ open, go }: { open: OpenSheet; go: (t: Tab) => void }) {
               <dl className="space-y-2">
                 <div className="flex justify-between gap-3"><dt>Rentrées</dt><dd className="num font-semibold text-in">{signed(budget.income, eurosRound)}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Dépenses fixes</dt><dd className="num font-semibold">{signed(-budget.fixed, eurosRound)}</dd></div>
+                {budget.dated !== 0 && (
+                  <div className="flex justify-between gap-3"><dt>En {monthName(monthIndex(today))} seulement</dt><dd className="num font-semibold">{signed(budget.dated, eurosRound)}</dd></div>
+                )}
                 {state.plan.map((t) => (
                   <div key={t.id} className="flex justify-between gap-3">
                     <dt className="truncate">{t.to ? `Vers ${targetName(findTarget(state, t.to))}` : 'De côté'}</dt>
